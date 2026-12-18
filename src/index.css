@@ -1,0 +1,383 @@
+@import "tailwindcss";
+
+:root {
+  --bg-base: #0b0614;
+  --bg-surface: #140b24;
+  --bg-surface-elevated: #1c1030;
+  --bg-control: #1a0d2d;
+  --bg-control-hover: #261440;
+  --bg-input: #0d0618;
+  --border-subtle: rgba(232, 44, 130, 0.24);
+  --border-muted: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(240, 66, 145, 0.58);
+  --accent-pink: #e1267f;
+  --accent-pink-hover: #f0388f;
+  --accent-pink-active: #c41d6c;
+  --accent-orange: #ff6b4a;
+  --accent-purple: #7c3aed;
+  --text-primary: #ffffff;
+  --text-secondary: #cbbcd9;
+  --text-muted: #9381a8;
+  --font-display: 'Oswald', sans-serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-script: 'Yellowtail', cursive;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #f472b6;
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-script {
+  font-family: var(--font-script);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   MM GAMING CAFE — UNIFIED 2D VICE CITY DESIGN SYSTEM (Customer & Admin)
+   Clean 2D geometry, crisp 1px borders, disciplined contrast, zero neon blur.
+   ========================================================================== */
+
+/* Primary CTA — solid Vice Crimson-Magenta with crisp 1px edge highlight */
+.btn-vice-primary,
+.vice-gradient-btn {
+  background-color: var(--accent-pink);
+  border: 1px solid #f25ca2;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition-property: background-color, border-color, color, opacity;
+}
+
+.btn-vice-primary:hover:not(:disabled),
+.vice-gradient-btn:hover:not(:disabled) {
+  background-color: var(--accent-pink-hover);
+  border-color: #ff8468;
+}
+
+.btn-vice-primary:active:not(:disabled),
+.vice-gradient-btn:active:not(:disabled) {
+  background-color: var(--accent-pink-active);
+  border-color: #e1267f;
+}
+
+/* Secondary Structured Action — deep Vice plum with crisp hairline border */
+.btn-vice-secondary {
+  background-color: var(--bg-control);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f3eafb;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-secondary:hover:not(:disabled) {
+  background-color: var(--bg-control-hover);
+  border-color: rgba(240, 56, 143, 0.62);
+  color: #ffffff;
+}
+
+.btn-vice-secondary:active:not(:disabled) {
+  background-color: #160a26;
+}
+
+/* Tinted Vice Magenta Action — Posters, Upload, Schedule Apply */
+.btn-vice-accent {
+  background-color: rgba(225, 38, 127, 0.14);
+  border: 1px solid rgba(240, 56, 143, 0.45);
+  color: #ffd3e8;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-accent:hover:not(:disabled) {
+  background-color: rgba(225, 38, 127, 0.26);
+  border-color: #f25ca2;
+  color: #ffffff;
+}
+
+/* Ghost Utility Action — Cancel, Close, Subtle Links */
+.btn-vice-ghost {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: #cbbcd9;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-ghost:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* Semantic Status Actions (Consistent 2D tonal system) */
+.btn-vice-success {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-success:hover:not(:disabled) {
+  background-color: rgba(16, 185, 129, 0.24);
+  border-color: rgba(110, 231, 183, 0.7);
+  color: #ecfdf5;
+}
+
+.btn-vice-warning {
+  background-color: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-warning:hover:not(:disabled) {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.7);
+  color: #fffbeb;
+}
+
+.btn-vice-danger {
+  background-color: rgba(225, 29, 72, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+  transition-property: background-color, border-color, color;
+}
+
+.btn-vice-danger:hover:not(:disabled) {
+  background-color: rgba(225, 29, 72, 0.28);
+  border-color: rgba(253, 164, 175, 0.72);
+  color: #fff1f2;
+}
+
+/* Interactive Selection Tiles (Stations, Games, Segmented Filters, Time Slots) */
+.tile-vice {
+  background-color: #160b27;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #ddd0eb;
+  transition-property: background-color, border-color, color;
+}
+
+.tile-vice:hover:not(:disabled) {
+  background-color: #21103a;
+  border-color: rgba(240, 56, 143, 0.5);
+  color: #ffffff;
+}
+
+.tile-vice-active {
+  background-color: #2c1242;
+  border: 1px solid #f0388f;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 #ff7557;
+  transition-property: background-color, border-color, color;
+}
+
+.tile-vice-active:hover:not(:disabled) {
+  background-color: #35154f;
+  border-color: #f472b6;
+}
+
+/* Top Navigation Text Links (Clean typography + crisp sunset underline) */
+.nav-vice-link {
+  position: relative;
+  color: #d8cae6;
+  transition-property: color, background-color;
+}
+
+.nav-vice-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.nav-vice-link-active {
+  position: relative;
+  color: #ffffff;
+  background-color: rgba(225, 38, 127, 0.14);
+}
+
+.nav-vice-link-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #ff7a59 0%, #e1267f 100%);
+  border-radius: 1px;
+}
+
+/* Admin Sidebar Navigation Links */
+.sidebar-vice-item {
+  border: 1px solid transparent;
+  color: #d8cae6;
+  transition-property: background-color, border-color, color;
+}
+
+.sidebar-vice-item:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.sidebar-vice-item-active {
+  background-color: #26113b;
+  border: 1px solid rgba(240, 56, 143, 0.52);
+  color: #ffffff;
+  box-shadow: inset 2px 0 0 #ff7056;
+}
+
+/* Carousel Controls — crisp 2D arrows */
+.carousel-vice-arrow {
+  background-color: rgba(13, 6, 24, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  transition-property: background-color, border-color, color;
+}
+
+.carousel-vice-arrow:hover {
+  background-color: #e1267f;
+  border-color: #ff8468;
+  color: #ffffff;
+}
+
+/* Unified Dark-Plum Form Controls */
+.input-vice {
+  background-color: var(--bg-input);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  transition-property: border-color, background-color;
+}
+
+.input-vice::placeholder {
+  color: rgba(203, 188, 217, 0.45);
+}
+
+.input-vice:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.input-vice:focus {
+  border-color: #f0388f;
+  outline: none;
+}
+
+.input-vice-error {
+  border-color: #fb7185 !important;
+  background-color: rgba(136, 19, 55, 0.16);
+}
+
+/* Admin Panel Surface — flat 2D single-elevation container */
+.admin-surface {
+  background-color: #130922;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.admin-surface-subtle {
+  background-color: #190d2c;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* Brand Display Typography Accents — Bright, high-contrast pink-to-orange "VI" */
+.vice-logo-vi {
+  display: inline-block;
+  padding: 0.08em 0.32em 0.08em 0.05em;
+  margin: -0.08em -0.22em -0.08em -0.05em;
+  background: linear-gradient(180deg, #ff4da6 0%, #ff637d 42%, #ff9947 78%, #ffd166 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.45px rgba(255, 232, 244, 0.28);
+  filter: brightness(1.08) saturate(1.18) drop-shadow(0 1px 0 rgba(9, 4, 18, 0.95));
+}
+
+.vice-tagline-gradient {
+  display: inline-block;
+  padding: 0.08em 0.2em 0.08em 0.04em;
+  margin: -0.08em -0.16em -0.08em -0.04em;
+  background: linear-gradient(90deg, #ff9966 0%, #ff5e62 55%, #ff2a85 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Clean print stylesheet for booking receipts */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-receipt-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
+    padding: 16px !important;
+  }
+
+  .print-receipt-sheet * {
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+  }
+}

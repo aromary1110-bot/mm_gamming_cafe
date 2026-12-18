@@ -1,0 +1,236 @@
+import { GameCentreStore } from '../types/models';
+import { createSeedData, STORE_VERSION } from '../data/seedData';
+
+export const STORE_STORAGE_KEY = 'vi_game_centre_store_v1';
+export const ADMIN_AUTH_STORAGE_KEY = 'vi_game_centre_admin_auth_v1';
+
+const STORE_CHANGE_EVENT = 'vi-game-centre-store-changed';
+const SYNC_CHANNEL_NAME = 'vi-game-centre-sync-v1';
+
+export type SaveStoreResult =
+  | { ok: true; store: GameCentreStore }
+  | { ok: false; error: string };
+
+let sharedSyncChannel: BroadcastChannel | null = null;
+
+function getSyncChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+  if (!sharedSyncChannel) {
+    try {
+      sharedSyncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    } catch {
+      return null;
+    }
+  }
+  return sharedSyncChannel;
+}
+
+export function emitStoreChange(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(STORE_CHANGE_EVENT));
+  try {
+    getSyncChannel()?.postMessage({ type: 'store-updated', ts: Date.now() });
+  } catch {
+    // Fallback to storage + CustomEvent if BroadcastChannel is restricted
+  }
+}
+
+export function subscribeStoreChange(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onCustom = () => callback();
+  const onStorage = (e: StorageEvent) => {
+    if (!e.key || e.key === STORE_STORAGE_KEY || e.key === ADMIN_AUTH_STORAGE_KEY) {
+      callback();
+    }
+  };
+  const onFocus = () => callback();
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      callback();
+    }
+  };
+
+  window.addEventListener(STORE_CHANGE_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('focus', onFocus);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  let channel: BroadcastChannel | null = null;
+  const onChannelMessage = () => callback();
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      channel.addEventListener('message', onChannelMessage);
+    }
+  } catch {
+    channel = null;
+  }
+
+  return () => {
+    window.removeEventListener(STORE_CHANGE_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('focus', onFocus);
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (channel) {
+      channel.removeEventListener('message', onChannelMessage);
+      channel.close();
+    }
+  };
+}
+
+export function loadStore(): GameCentreStore {
+  if (typeof window === 'undefined') {
+    return createSeedData();
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORE_STORAGE_KEY);
+    if (!raw) {
+      const seed = createSeedData();
+      saveStore(seed, false);
+      return seed;
+    }
+    const parsed = JSON.parse(raw) as GameCentreStore;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.stations) ||
+      !Array.isArray(parsed.games) ||
+      !Array.isArray(parsed.bookings)
+    ) {
+      const seed = createSeedData();
+      saveStore(seed, false);
+      return seed;
+    }
+
+    // Upgrade older store schemas seamlessly while preserving all bookings,
+    // custom/uploaded posters, game details, slot overrides, and settings.
+    if (!parsed.version || parsed.version < STORE_VERSION) {
+      const freshSeed = createSeedData();
+      const seedStationMap = new Map(freshSeed.stations.map((s) => [s.id, s]));
+      const upgradedStations = parsed.stations.map((st) => ({
+        ...st,
+        posterRule: seedStationMap.get(st.id)?.posterRule ?? st.posterRule,
+      }));
+
+      const seedPostersByGame = new Map<string, typeof freshSeed.posters>();
+      for (const p of freshSeed.posters) {
+        const list = seedPostersByGame.get(p.gameId) || [];
+        list.push(p);
+        seedPostersByGame.set(p.gameId, list);
+      }
+
+      const preservedCustomPosters = parsed.posters.filter(
+        (p) =>
+          p.imagePath.startsWith('data:image/') ||
+          (!seedPostersByGame.has(p.gameId) && !p.imagePath.startsWith('svg:'))
+      );
+      const upgradedPosters = [...freshSeed.posters, ...preservedCustomPosters];
+
+      const upgraded: GameCentreStore = {
+        ...parsed,
+        version: STORE_VERSION,
+        stations: upgradedStations,
+        posters: upgradedPosters,
+      };
+      saveStore(upgraded, false);
+      return upgraded;
+    }
+
+    const isLegacyName =
+      parsed.settings?.businessName === 'VI Game Centre' ||
+      parsed.settings?.businessName === 'MM Game Centre';
+    const isLegacyAddr =
+      parsed.settings?.shopAddress === '[Add Game Centre Address in Settings]';
+    const isLegacyDisclaimer =
+      parsed.settings?.disclaimerText ===
+      'I agree to play only the game(s) I have booked on the assigned station and follow all game centre rules.';
+
+    if (isLegacyName || isLegacyAddr || isLegacyDisclaimer) {
+      const migrated: GameCentreStore = {
+        ...parsed,
+        settings: {
+          ...parsed.settings,
+          businessName: isLegacyName ? 'MM Gaming Cafe' : parsed.settings.businessName,
+          shopAddress: isLegacyAddr
+            ? '[Add Gaming Cafe Address in Settings]'
+            : parsed.settings.shopAddress,
+          disclaimerText: isLegacyDisclaimer
+            ? 'I agree to play only the game(s) I have booked on the assigned station and follow all gaming cafe rules.'
+            : parsed.settings.disclaimerText,
+        },
+      };
+      saveStore(migrated, false);
+      return migrated;
+    }
+
+    return parsed;
+  } catch {
+    const seed = createSeedData();
+    saveStore(seed, false);
+    return seed;
+  }
+}
+
+export function saveStore(store: GameCentreStore, notify: boolean = true): SaveStoreResult {
+  if (typeof window === 'undefined') {
+    return { ok: true, store };
+  }
+  try {
+    const serialized = JSON.stringify(store);
+    window.localStorage.setItem(STORE_STORAGE_KEY, serialized);
+  } catch (err) {
+    const isQuota =
+      err instanceof DOMException &&
+      (err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22);
+    return {
+      ok: false,
+      error: isQuota
+        ? 'Browser storage quota exceeded. Remove an unused custom poster or upload a smaller image.'
+        : 'Unable to save changes to persistent browser storage.',
+    };
+  }
+  if (notify) {
+    emitStoreChange();
+  }
+  return { ok: true, store };
+}
+
+export function tryUpdateStore(
+  updater: (current: GameCentreStore) => GameCentreStore
+): SaveStoreResult {
+  const current = loadStore();
+  const next = updater(current);
+  return saveStore(next, true);
+}
+
+export function updateStore(updater: (current: GameCentreStore) => GameCentreStore): GameCentreStore {
+  const current = loadStore();
+  const next = updater(current);
+  const res = saveStore(next, true);
+  return res.ok ? res.store : current;
+}
+
+export function resetStoreToSeed(): GameCentreStore {
+  const seed = createSeedData();
+  saveStore(seed, true);
+  return seed;
+}
+
+export function isAdminAuthenticated(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(ADMIN_AUTH_STORAGE_KEY) === 'true';
+}
+
+export function setAdminAuthenticated(loggedIn: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (loggedIn) {
+    window.localStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
+  } else {
+    window.localStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
+  }
+  emitStoreChange();
+}
