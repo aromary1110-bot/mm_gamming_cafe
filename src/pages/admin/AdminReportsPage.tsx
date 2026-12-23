@@ -42,7 +42,7 @@ export const AdminReportsPage: React.FC = () => {
       b.status,
       b.sessions
         .filter((s) => s.date === date)
-        .map((s) => `${s.gameName} (${s.stationName} ${s.startTime}-${s.endTime})`)
+        .map((s) => `${s.gameName} (${s.stationName} ${formatTimeRange12Hour(s.startTime, s.endTime)})`)
         .join('; '),
       String(b.total),
     ]);
@@ -281,7 +281,7 @@ export const AdminReportsPage: React.FC = () => {
                           .map((s) => (
                             <div key={s.id}>
                               <strong className="text-white">{s.gameName}</strong> ({s.stationName}) ·{' '}
-                              <span className="font-mono-tabular text-pink-200">
+                              <span className="whitespace-nowrap font-mono-tabular text-pink-200">
                                 {formatTimeRange12Hour(s.startTime, s.endTime)}
                               </span>
                             </div>

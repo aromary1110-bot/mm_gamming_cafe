@@ -1,4 +1,4 @@
-export const BLOCK_DURATION_MINUTES = 30;
+export const BLOCK_DURATION_MINUTES = 60;
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -40,7 +40,7 @@ export function formatTime12Hour(time: string): string {
 }
 
 export function formatTimeRange12Hour(startTime: string, endTime: string): string {
-  return `${formatTime12Hour(startTime)} – ${formatTime12Hour(endTime)}`;
+  return `${formatTime12Hour(startTime)} - ${formatTime12Hour(endTime)}`;
 }
 
 export function formatReadableDate(dateStr: string): string {
@@ -62,7 +62,7 @@ export function calculateDurationMinutes(startTime: string, endTime: string): nu
   return end - start;
 }
 
-export function isValid30MinAlignedRange(
+export function isValidSlotAlignedRange(
   startTime: string,
   endTime: string,
   minDurationMinutes: number = BLOCK_DURATION_MINUTES
@@ -75,7 +75,7 @@ export function isValid30MinAlignedRange(
   return diff >= minDurationMinutes && diff % BLOCK_DURATION_MINUTES === 0;
 }
 
-export function splitInto30MinBlocks(
+export function splitIntoHourlyBlocks(
   startTime: string,
   endTime: string
 ): Array<{ startTime: string; endTime: string }> {
@@ -92,10 +92,28 @@ export function splitInto30MinBlocks(
   return blocks;
 }
 
+export function getHourlySlotsOverlapping(
+  startTime: string,
+  endTime: string
+): Array<{ startTime: string; endTime: string }> {
+  const start = timeToMinutes(startTime);
+  const end = timeToMinutes(endTime);
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return [];
+
+  const blocks: Array<{ startTime: string; endTime: string }> = [];
+  for (let t = Math.floor(start / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES; t < end; t += BLOCK_DURATION_MINUTES) {
+    blocks.push({
+      startTime: minutesToTime(t),
+      endTime: minutesToTime(t + BLOCK_DURATION_MINUTES),
+    });
+  }
+  return blocks;
+}
+
 /**
  * Standard half-open interval overlap check: [startA, endA) overlaps [startB, endB)
  * iff startA < endB && endA > startB.
- * Adjacent slots (e.g., 10:00–10:30 and 10:30–11:00) do NOT overlap.
+ * Adjacent slots (e.g., 10:00–11:00 and 11:00–12:00) do NOT overlap.
  */
 export function sessionsOverlap(
   startA: string,

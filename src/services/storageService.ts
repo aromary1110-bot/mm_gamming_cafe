@@ -1,5 +1,6 @@
 import { GameCentreStore } from '../types/models';
 import { createSeedData, STORE_VERSION } from '../data/seedData';
+import { BLOCK_DURATION_MINUTES } from '../utils/dateTime';
 
 export const STORE_STORAGE_KEY = 'vi_game_centre_store_v1';
 export const ADMIN_AUTH_STORAGE_KEY = 'vi_game_centre_admin_auth_v1';
@@ -122,6 +123,13 @@ export function loadStore(): GameCentreStore {
         settings: {
           ...freshSeed.settings,
           ...parsed.settings,
+          defaultPricePerHour:
+            Number(parsed.settings?.defaultPricePerHour) ||
+            (Number(parsed.settings?.defaultPricePer30Min) || freshSeed.settings.defaultPricePer30Min) * 2,
+          minBookingDurationMinutes: Math.max(
+            BLOCK_DURATION_MINUTES,
+            Number(parsed.settings?.minBookingDurationMinutes) || BLOCK_DURATION_MINUTES
+          ),
           open24Hours:
             typeof parsed.settings?.open24Hours === 'boolean'
               ? parsed.settings.open24Hours
@@ -129,6 +137,10 @@ export function loadStore(): GameCentreStore {
         },
         games: parsed.games.map((game) => ({
           ...game,
+          pricePerHour:
+            Number(game.pricePerHour) > 0
+              ? Number(game.pricePerHour)
+              : (Number(game.pricePer30Min) || 0) * 2,
           status: game.status || (game.enabled ? 'Available' : 'Hidden'),
           comingSoon:
             game.comingSoon === undefined
@@ -145,6 +157,13 @@ export function loadStore(): GameCentreStore {
 
     const normalizedSettings = {
       ...parsed.settings,
+      defaultPricePerHour:
+        Number(parsed.settings?.defaultPricePerHour) ||
+        (Number(parsed.settings?.defaultPricePer30Min) || 150) * 2,
+      minBookingDurationMinutes: Math.max(
+        BLOCK_DURATION_MINUTES,
+        Number(parsed.settings?.minBookingDurationMinutes) || BLOCK_DURATION_MINUTES
+      ),
       open24Hours:
         typeof parsed.settings?.open24Hours === 'boolean'
           ? parsed.settings.open24Hours
@@ -154,6 +173,10 @@ export function loadStore(): GameCentreStore {
       const legacyStatus = game.status;
       return {
         ...game,
+        pricePerHour:
+          Number(game.pricePerHour) > 0
+            ? Number(game.pricePerHour)
+            : (Number(game.pricePer30Min) || 0) * 2,
         status:
           legacyStatus === 'Available' || legacyStatus === 'Coming soon' || legacyStatus === 'Hidden'
             ? legacyStatus
@@ -172,9 +195,12 @@ export function loadStore(): GameCentreStore {
     });
     if (
       parsed.settings?.open24Hours === undefined ||
+      parsed.settings?.defaultPricePerHour === undefined ||
+      (parsed.settings?.minBookingDurationMinutes || 0) < BLOCK_DURATION_MINUTES ||
       parsed.games.some(
         (g) =>
           g.status === undefined ||
+          g.pricePerHour === undefined ||
           g.archived === undefined ||
           g.comingSoon === undefined
       )

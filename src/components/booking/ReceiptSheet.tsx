@@ -76,11 +76,16 @@ export const ReceiptSheet: React.FC<ReceiptSheetProps> = ({
         </p>
 
         <div className="space-y-2.5">
-          {booking.sessions.map((session, idx) => (
-            <div
-              key={session.id}
-              className="rounded-lg border border-[var(--mm-line)] bg-[var(--mm-surface-2)] p-3 text-sm"
-            >
+          {booking.sessions.map((session, idx) => {
+            const minutesPerBlock = session.blockCount > 0
+              ? session.durationMinutes / session.blockCount
+              : session.durationMinutes;
+            const rateUnit = minutesPerBlock === 60 ? '1 hr' : `${minutesPerBlock} min`;
+            return (
+              <div
+                key={session.id}
+                className="rounded-lg border border-[var(--mm-line)] bg-[var(--mm-surface-2)] p-3 text-sm"
+              >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold text-[var(--mm-text)]">
@@ -88,13 +93,13 @@ export const ReceiptSheet: React.FC<ReceiptSheetProps> = ({
                   </p>
                   <p className="mm-muted mt-0.5">
                     {formatReadableDate(session.date)} ·{' '}
-                    <span className="font-mono-tabular">
+                    <span className="whitespace-nowrap font-mono-tabular">
                       {formatTimeRange12Hour(session.startTime, session.endTime)}
                     </span>
                   </p>
                   <p className="mm-muted mt-1 font-mono-tabular text-xs">
                     {session.blockCount} ×{' '}
-                    {formatCurrency(session.capturedRate, settings.currencySymbol)} / 30 min)
+                    {formatCurrency(session.capturedRate, settings.currencySymbol)} / {rateUnit}
                   </p>
                 </div>
                 <div className="text-right">
@@ -106,8 +111,9 @@ export const ReceiptSheet: React.FC<ReceiptSheetProps> = ({
                   )}
                 </div>
               </div>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </div>
 

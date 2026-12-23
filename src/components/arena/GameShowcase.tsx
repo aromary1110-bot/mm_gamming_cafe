@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Game, Station } from '../../types/models';
 import { getGameMedia, STATION_THEME } from '../../data/gameMedia';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 import { LazyVideo } from './LazyVideo';
 import { GameAtmosphere } from './GameAtmosphere';
 import { useMediaQuery } from './hooks';
@@ -25,6 +25,7 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
   const closeRef = useRef<HTMLButtonElement>(null);
   const theme = STATION_THEME[station.id];
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isMobile = useMediaQuery('(max-width: 767px)');
 
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -57,20 +58,20 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
       aria-modal="true"
       aria-label={`${game.name} showcase`}
       className="mm-cinematic fixed inset-0 z-[90] h-dvh overflow-hidden bg-[var(--mm-cinema-bg)] text-white"
-      initial={{ clipPath: 'circle(0% at 50% 65%)' }}
-      animate={{ clipPath: 'circle(150% at 50% 65%)' }}
+      initial={isMobile ? { opacity: 0, scale: 0.99 } : { clipPath: 'circle(0% at 50% 65%)' }}
+      animate={isMobile ? { opacity: 1, scale: 1 } : { clipPath: 'circle(150% at 50% 65%)' }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: isMobile ? 0.24 : 0.55, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div className="absolute inset-0 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className={`absolute inset-0 ${media ? `mm-drift-${media.drift}` : ''}`}>
           {media ? (
-            <LazyVideo src={game.videoPath || media.video} poster={posterUrl || media.poster} className="h-full w-full object-cover" />
+            <LazyVideo src={game.videoPath || media.video} poster={posterUrl || media.poster} className="pointer-events-none h-full w-full object-cover" />
           ) : (
-            <img src={posterUrl} alt="" className="h-full w-full object-cover" />
+            <img src={posterUrl} alt="" className="pointer-events-none h-full w-full object-cover" />
           )}
         </div>
-        {media && <GameAtmosphere scene={media.scene} density={isDesktop ? 1 : 0.55} />}
+        {media && <GameAtmosphere scene={media.scene} density={isMobile ? 0.3 : isDesktop ? 1 : 0.55} />}
         <div className="mm-cinema-shade-right absolute inset-0" />
         <div className="mm-cinema-shade-bottom absolute inset-0" />
       </div>
@@ -85,7 +86,7 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
         <X className="h-5 w-5" />
       </button>
 
-      <div className="relative h-[100dvh] overflow-y-auto overscroll-contain px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-10 lg:px-16 lg:pb-14">
+      <div className="relative h-[100dvh] touch-pan-y overflow-y-auto overscroll-contain px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-10 lg:px-16 lg:pb-14">
         <div className="flex min-h-full flex-col justify-end">
         <motion.div
           className="max-w-xl"
@@ -109,7 +110,7 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
               <dd className="mm-display text-3xl">
                 {isGameComingSoon(game)
                   ? 'Coming soon'
-                  : <>{formatCurrency(game.pricePer30Min, currencySymbol)}<span className="ml-1 text-sm font-medium normal-case text-white/80" style={{ fontFamily: 'inherit' }}> / 30 min</span></>}
+                  : <>{formatCurrency(getGamePricePerHour(game), currencySymbol)}<span className="ml-1 text-sm font-medium normal-case text-white/80" style={{ fontFamily: 'inherit' }}> / 1 hr</span></>}
               </dd>
             </div>
             <div>

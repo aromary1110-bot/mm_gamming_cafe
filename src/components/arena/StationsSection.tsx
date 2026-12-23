@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useAppContext } from '../../context/StoreContext';
 import { StationId } from '../../types/models';
 import { getPosterUrl, STATION_THEME } from '../../data/gameMedia';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 import { isGameBookable, isGameComingSoon } from '../../utils/gameStatus';
 
 interface StationsSectionProps {
@@ -17,25 +17,55 @@ const LAYOUT: Record<StationId, string> = {
   'jcb-sand': 'lg:col-span-12 min-h-[380px]',
 };
 
+interface PendingPointerMove {
+  frame: number;
+  clientX: number;
+  clientY: number;
+  pointerType: string;
+}
+
+const pendingPointerMoves = new WeakMap<HTMLElement, PendingPointerMove>();
+
 function handleMove(e: React.PointerEvent<HTMLElement>) {
   const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width;
-  const y = (e.clientY - r.top) / r.height;
-  el.style.setProperty('--mx', `${x * 100}%`);
-  el.style.setProperty('--my', `${y * 100}%`);
-  el.style.setProperty('--ry', `${(x - 0.5) * 5}deg`);
-  el.style.setProperty('--rx', `${(0.5 - y) * 4}deg`);
-  el.style.setProperty('--px', `${(0.5 - x) * 18}px`);
-  el.style.setProperty('--py', `${(0.5 - y) * 14}px`);
+  let pending = pendingPointerMoves.get(el);
+  if (!pending) {
+    pending = { frame: 0, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType };
+    pendingPointerMoves.set(el, pending);
+  }
+  pending.clientX = e.clientX;
+  pending.clientY = e.clientY;
+  pending.pointerType = e.pointerType;
+  if (pending.frame) return;
+
+  pending.frame = window.requestAnimationFrame(() => {
+    pending.frame = 0;
+    const r = el.getBoundingClientRect();
+    const x = (pending.clientX - r.left) / r.width;
+    const y = (pending.clientY - r.top) / r.height;
+    const intensity = pending.pointerType === 'mouse' ? 1 : 0.32;
+    el.style.setProperty('--mx', `${x * 100}%`);
+    el.style.setProperty('--my', `${y * 100}%`);
+    el.style.setProperty('--ry', `${(x - 0.5) * 5 * intensity}deg`);
+    el.style.setProperty('--rx', `${(0.5 - y) * 4 * intensity}deg`);
+    el.style.setProperty('--px', `${(0.5 - x) * 18 * intensity}px`);
+    el.style.setProperty('--py', `${(0.5 - y) * 14 * intensity}px`);
+  });
 }
 
 function handleLeave(e: React.PointerEvent<HTMLElement>) {
   const el = e.currentTarget;
+  const pending = pendingPointerMoves.get(el);
+  if (pending?.frame) window.cancelAnimationFrame(pending.frame);
+  pendingPointerMoves.delete(el);
   el.style.setProperty('--rx', '0deg');
   el.style.setProperty('--ry', '0deg');
   el.style.setProperty('--px', '0px');
   el.style.setProperty('--py', '0px');
+}
+
+function handlePointerEnd(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType !== 'mouse') handleLeave(e);
 }
 
 export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onBook }) => {
@@ -49,7 +79,7 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
           const allGames = store.games.filter((g) => g.stationId === station.id && !g.archived && g.status !== 'Hidden');
           const games = allGames.filter(isGameBookable);
           const comingSoonCount = allGames.filter(isGameComingSoon).length;
-          const startingPrice = games.length ? Math.min(...games.map((g) => g.pricePer30Min)) : null;
+          const startingPrice = games.length ? Math.min(...games.map(getGamePricePerHour)) : null;
           const heroGame = games[0] || allGames[0];
           return {
             station,
@@ -84,6 +114,8 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
                 onPointerMove={handleMove}
                 onPointerDown={handleMove}
                 onPointerLeave={handleLeave}
+                onPointerUp={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
               >
                 <div className="mm-station__visual" aria-hidden="true">
                   {image && <img className="mm-station__bg" src={image} alt="" loading="lazy" />}
@@ -108,7 +140,7 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
                   {startingPrice !== null && (
                     <span className="text-base">
                       From{' '}
-                      <strong>{formatCurrency(startingPrice, store.settings.currencySymbol)}</strong> / 30 min
+                      <strong>{formatCurrency(startingPrice, store.settings.currencySymbol)}</strong> / 1 hr
                     </span>
                   )}
                   <span className="text-sm sm:hidden">

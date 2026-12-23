@@ -31,8 +31,8 @@ import {
   updateBookingStatus,
 } from '../../services/catalogService';
 import { calculateDailyReport } from '../../utils/reportCalculator';
-import { formatTime12Hour, formatTimeRange12Hour, getTodayDateString } from '../../utils/dateTime';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatTimeRange12Hour, getTodayDateString } from '../../utils/dateTime';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 
 export const AdminDashboardPage: React.FC = () => {
   const { store, navigate } = useAppContext();
@@ -529,7 +529,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <p className="text-sm font-semibold text-white truncate">{game.name}</p>
                         <p className="text-xs text-[#a996be] font-mono-tabular">
                           {station?.shortName} ·{' '}
-                          {formatCurrency(game.pricePer30Min, store.settings.currencySymbol)} / 30 min
+                          {formatCurrency(getGamePricePerHour(game), store.settings.currencySymbol)} / 1 hr
                         </p>
                       </div>
                     </div>
@@ -613,7 +613,7 @@ export const AdminDashboardPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {previewSlots.map((slot) => {
                 const isBooked = slot.status === 'booked';
                 const isDisabled = slot.status === 'disabled';
@@ -627,7 +627,7 @@ export const AdminDashboardPage: React.FC = () => {
                       if (isBooked) return;
                       setSlotDisabled(slotStation, today, slot.startTime, !isDisabled);
                       showNotice(
-                        `${formatTime12Hour(slot.startTime)} ${
+                        `${formatTimeRange12Hour(slot.startTime, slot.endTime)} ${
                           isDisabled ? 're-enabled' : 'disabled'
                         } on ${store.stations.find((s) => s.id === slotStation)?.shortName}.`
                       );
@@ -640,8 +640,8 @@ export const AdminDashboardPage: React.FC = () => {
                         : 'border-emerald-500/30 bg-emerald-950/20 text-emerald-100 hover:border-amber-400/50'
                     }`}
                   >
-                    <span className="block font-mono-tabular font-bold">
-                      {formatTime12Hour(slot.startTime)}
+                    <span className="block whitespace-nowrap font-mono-tabular text-[11px] font-bold">
+                      {formatTimeRange12Hour(slot.startTime, slot.endTime)}
                     </span>
                     <span className="block text-[11px] mt-0.5 truncate opacity-90">
                       {isBooked ? slot.gameName || 'Booked' : isDisabled ? 'Disabled' : 'Available'}

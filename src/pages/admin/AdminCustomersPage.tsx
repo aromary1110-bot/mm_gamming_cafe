@@ -308,7 +308,7 @@ export const AdminCustomersPage: React.FC = () => {
                       <p key={s.id} className="text-xs text-[#e2d6f0]">
                         <strong className="text-white">{s.gameName}</strong> ({s.stationName}) ·{' '}
                         {formatReadableDate(s.date)} ·{' '}
-                        <span className="font-mono-tabular text-pink-200">
+                        <span className="whitespace-nowrap font-mono-tabular text-pink-200">
                           {formatTimeRange12Hour(s.startTime, s.endTime)}
                         </span>
                       </p>

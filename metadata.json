@@ -1,6 +1,6 @@
 {
   "name": "VI Game Centre",
-  "description": "Book 30-minute gaming sessions across PS5 4K, PS4, PC Racing System, and JCB Sand with instant Booking IDs and a full Admin Dashboard.",
+  "description": "Book one-hour gaming sessions across PS5 4K, PS4, PC Racing System, and JCB Sand with instant Booking IDs and a full Admin Dashboard.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

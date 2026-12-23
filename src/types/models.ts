@@ -32,6 +32,7 @@ export interface Game {
   videoPath?: string;
   displayOrder?: number;
   pricePer30Min: number;
+  pricePerHour?: number;
   accentColor: string;
 }
 
@@ -103,7 +104,7 @@ export interface BookedSession {
   endTime: string; // HH:mm
   durationMinutes: number;
   blockCount: number;
-  capturedRate: number; // Price per 30 min captured at booking time
+  capturedRate: number; // Price per slot captured at booking time
   total: number;
   released?: boolean;
   releasedAt?: string;
@@ -140,6 +141,7 @@ export interface AppSettings {
   shopAddress: string;
   currencySymbol: string;
   defaultPricePer30Min: number;
+  defaultPricePerHour?: number;
   minBookingDurationMinutes: number;
   operatingOpenTime: string; // HH:mm
   operatingCloseTime: string; // HH:mm

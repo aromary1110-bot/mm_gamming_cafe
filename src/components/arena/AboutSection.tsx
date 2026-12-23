@@ -31,8 +31,8 @@ export const AboutSection: React.FC = () => {
           </h2>
           <p className="mm-muted mt-6 max-w-lg text-base leading-relaxed">
             {store.settings.businessName} is built for people who want to actually play: a 4K PS5, a shared PS4, a PC racing
-            rig with wheel and pedals, and a JCB sand simulator, each on its own screen. Choose a game, pick 30-minute
-            blocks, and get a Booking ID you can show at the counter.
+            rig with wheel and pedals, and a JCB sand simulator, each on its own screen. Choose a game, select an hourly
+            slot, and get a Booking ID you can show at the counter.
           </p>
           <p className="mt-3 text-sm font-semibold">
             {store.settings.open24Hours
@@ -58,7 +58,7 @@ export const AboutSection: React.FC = () => {
               alt=""
               loading="lazy"
               style={{ y: yA }}
-              className="absolute left-0 top-0 h-[62%] w-[68%] rounded-lg object-cover shadow-2xl"
+              className="mm-about-art pointer-events-none absolute left-0 top-0 h-[62%] w-[68%] rounded-lg object-cover shadow-2xl"
             />
           )}
           {images.b && (
@@ -67,7 +67,7 @@ export const AboutSection: React.FC = () => {
               alt=""
               loading="lazy"
               style={{ y: yB }}
-              className="absolute bottom-0 right-0 h-[48%] w-[58%] rounded-lg object-cover shadow-2xl"
+              className="mm-about-art pointer-events-none absolute bottom-0 right-0 h-[48%] w-[58%] rounded-lg object-cover shadow-2xl"
             />
           )}
           {images.c && (
@@ -75,7 +75,7 @@ export const AboutSection: React.FC = () => {
               src={images.c}
               alt=""
               loading="lazy"
-              className="absolute bottom-[8%] left-[6%] h-[30%] w-[34%] rounded-lg object-cover opacity-90 shadow-2xl"
+              className="mm-about-art pointer-events-none absolute bottom-[8%] left-[6%] h-[30%] w-[34%] rounded-lg object-cover opacity-90 shadow-2xl"
             />
           )}
         </div>

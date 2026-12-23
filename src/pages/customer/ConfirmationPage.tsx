@@ -5,7 +5,7 @@ import { CustomerLayout } from '../../layouts/CustomerLayout';
 import { ReceiptSheet } from '../../components/booking/ReceiptSheet';
 import { SessionCountdown } from '../../components/arena/SessionCountdown';
 import { useAppContext } from '../../context/StoreContext';
-import { formatReadableDate, formatTime12Hour } from '../../utils/dateTime';
+import { formatReadableDate, formatTimeRange12Hour } from '../../utils/dateTime';
 import { formatCurrency } from '../../utils/priceCalculator';
 
 interface ConfirmationPageProps {
@@ -142,18 +142,16 @@ export const ConfirmationPage: React.FC<ConfirmationPageProps> = ({ bookingId })
                   </div>
                   <p className="mm-display text-3xl">{formatCurrency(s.total, symbol)}</p>
                 </div>
-                <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+                <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="mm-subtle text-sm">Date</dt>
                     <dd>{formatReadableDate(s.date)}</dd>
                   </div>
                   <div>
-                    <dt className="mm-subtle text-sm">Start</dt>
-                    <dd className="font-mono tabular-nums">{formatTime12Hour(s.startTime)}</dd>
-                  </div>
-                  <div>
-                    <dt className="mm-subtle text-sm">End</dt>
-                    <dd className="font-mono tabular-nums">{formatTime12Hour(s.endTime)}</dd>
+                    <dt className="mm-subtle text-sm">Time</dt>
+                    <dd className="whitespace-nowrap font-mono tabular-nums">
+                      {formatTimeRange12Hour(s.startTime, s.endTime)}
+                    </dd>
                   </div>
                   <div>
                   </div>

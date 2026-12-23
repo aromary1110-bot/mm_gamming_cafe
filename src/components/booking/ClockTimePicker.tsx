@@ -34,9 +34,7 @@ export const ClockTimePicker: React.FC<Props> = ({
   const initialMinutes = normalize24(initialSource);
   const initial = Number.isNaN(initialMinutes) ? 9 * 60 : initialMinutes;
   const [hour24, setHour24] = useState(initial === 1440 ? 24 : Math.floor(initial / 60));
-  const [minute, setMinute] = useState(initial % 60);
   const [period, setPeriod] = useState(hour24 >= 12 && hour24 < 24 ? 'PM' : 'AM');
-  const [step, setStep] = useState<'hour' | 'minute'>('hour');
   const [typed, setTyped] = useState(false);
   const [typedValue, setTypedValue] = useState(value ? formatTime12Hour(value).replace(' ', '') : '');
   const [error, setError] = useState('');
@@ -50,17 +48,15 @@ export const ClockTimePicker: React.FC<Props> = ({
   };
   const displayHour = hour24 === 0 || hour24 === 24 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
 
-  const isSelectable = (h: number, m: number) => {
-    if (h === 24 && m !== 0) return false;
-    const mins = h === 24 ? 1440 : h * 60 + m;
-    const time = mins === 1440 ? '24:00' : `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    if (m !== 0 && m !== 30) return false;
+  const isSelectable = (h: number) => {
+    const mins = h === 24 ? 1440 : h * 60;
+    const time = mins === 1440 ? '24:00' : `${String(h).padStart(2, '0')}:00`;
     if (label === 'End time') {
       if (!startTime) return false;
       const start = normalize24(startTime);
-      if (mins <= start || mins > 1440 || (mins - start) % 30 !== 0) return false;
-      for (let blockStart = start; blockStart < mins; blockStart += 30) {
-        const blockTime = blockStart === 1440 ? '24:00' : `${String(Math.floor(blockStart / 60)).padStart(2, '0')}:${String(blockStart % 60).padStart(2, '0')}`;
+      if (mins <= start || mins > 1440 || (mins - start) % 60 !== 0) return false;
+      for (let blockStart = start; blockStart < mins; blockStart += 60) {
+        const blockTime = `${String(Math.floor(blockStart / 60)).padStart(2, '0')}:00`;
         if (!availableStarts.has(blockTime) || cartBlockedStarts?.has(blockTime)) return false;
       }
       return true;
@@ -84,30 +80,23 @@ export const ClockTimePicker: React.FC<Props> = ({
       }
       if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (step === 'hour') {
-          const nextHour = displayHour === 12 ? 1 : displayHour + 1;
-          setHour24(to24Hour(nextHour, period));
-        }
-        else setMinute((m) => m === 0 ? 30 : 0);
+        const nextHour = displayHour === 12 ? 1 : displayHour + 1;
+        setHour24(to24Hour(nextHour, period));
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
         e.preventDefault();
-        if (step === 'hour') {
-          const nextHour = displayHour === 1 ? 12 : displayHour - 1;
-          setHour24(to24Hour(nextHour, period));
-        }
-        else setMinute((m) => m === 0 ? 30 : 0);
+        const nextHour = displayHour === 1 ? 12 : displayHour - 1;
+        setHour24(to24Hour(nextHour, period));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, step, displayHour, period]);
+  }, [onClose, displayHour, period]);
 
   const commit = () => {
     const h = to24Hour(displayHour, period);
-    const mins = h * 60 + minute;
-    const time = mins === 1440 ? '24:00' : `${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-    if (!isSelectable(h, minute)) {
+    const time = h === 24 ? '24:00' : `${String(h).padStart(2, '0')}:00`;
+    if (!isSelectable(h)) {
       setError('That time is not available.');
       return;
     }
@@ -115,28 +104,18 @@ export const ClockTimePicker: React.FC<Props> = ({
     onClose();
   };
 
-  const dialItems = step === 'hour'
-    ? Array.from({ length: 12 }, (_, i) => i === 0 ? 12 : i)
-    : [0, 30];
+  const dialItems = Array.from({ length: 12 }, (_, i) => i === 0 ? 12 : i);
 
   const getDialTimeAvailable = (n: number) => {
-    if (step === 'minute') return isSelectable(hour24, n);
-    const h = to24Hour(n, period);
-    return [0, 30].some((candidateMinute) => isSelectable(h, candidateMinute));
+    return isSelectable(to24Hour(n, period));
   };
 
-  const dialAngle = (n: number) => step === 'hour' ? n * 30 - 90 : n === 0 ? -90 : 90;
+  const dialAngle = (n: number) => n * 30 - 90;
 
   const selectDial = (n: number) => {
     if (!getDialTimeAvailable(n)) return;
-    if (step === 'hour') {
-      setHour24(to24Hour(n, period));
-      setStep('minute');
-      setError('');
-    } else {
-      setMinute(n);
-      setError('');
-    }
+    setHour24(to24Hour(n, period));
+    setError('');
   };
 
   const applyTyped = () => {
@@ -145,16 +124,15 @@ export const ClockTimePicker: React.FC<Props> = ({
     let h = Number(match[1]);
     const m = Number(match[2]);
     const p = match[3].toUpperCase();
-    if (h < 1 || h > 12 || (m !== 0 && m !== 30)) { setError('Use 1–12 and minutes :00 or :30.'); return; }
+    if (h < 1 || h > 12 || m !== 0) { setError('Choose an on-the-hour time, such as 10:00 AM.'); return; }
     const h24 = to24Hour(h, p);
-    const time = h24 === 24 ? '24:00' : `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    if (!isSelectable(h24, m)) { setError('That time is not available.'); return; }
+    const time = h24 === 24 ? '24:00' : `${String(h24).padStart(2, '0')}:00`;
+    if (!isSelectable(h24)) { setError('That time is not available.'); return; }
     onChange(time);
     onClose();
   };
 
-  const selectedDialValue = step === 'hour' ? displayHour : minute;
-  const selectedAngle = dialAngle(selectedDialValue);
+  const selectedAngle = dialAngle(displayHour);
 
   return (
     <div
@@ -182,13 +160,11 @@ export const ClockTimePicker: React.FC<Props> = ({
         </div>
 
         <div className="flex items-center justify-center gap-2">
-          <button type="button" onClick={() => setStep('hour')} className="mm-display min-h-11 px-1 text-5xl" aria-label="Choose hour">
+          <span className="mm-display min-h-11 px-1 text-5xl" aria-label="Selected hour">
             {displayHour}
-          </button>
+          </span>
           <span className="mm-display text-5xl" aria-hidden="true">:</span>
-          <button type="button" onClick={() => setStep('minute')} className="mm-display min-h-11 px-1 text-5xl" aria-label="Choose minutes">
-            {String(minute).padStart(2, '0')}
-          </button>
+          <span className="mm-display min-h-11 px-1 text-5xl" aria-label="Minutes">00</span>
           <div className="ml-2 flex flex-col overflow-hidden rounded-md border">
             {(['AM', 'PM'] as const).map((p) => (
               <button
@@ -223,7 +199,7 @@ export const ClockTimePicker: React.FC<Props> = ({
           <div
             className="relative mx-auto aspect-square w-full max-w-[280px] rounded-full bg-[var(--mm-surface-2)]"
             role="group"
-            aria-label={`${step} dial`}
+            aria-label="Hour dial"
           >
             <motion.div
               aria-hidden="true"
@@ -241,7 +217,7 @@ export const ClockTimePicker: React.FC<Props> = ({
               const angle = dialAngle(n) * Math.PI / 180;
               const left = 50 + Math.cos(angle) * 38;
               const top = 50 + Math.sin(angle) * 38;
-              const selected = step === 'hour' ? displayHour === n : minute === n;
+              const selected = displayHour === n;
               const available = getDialTimeAvailable(n);
               return (
                 <button
@@ -249,7 +225,7 @@ export const ClockTimePicker: React.FC<Props> = ({
                   type="button"
                   disabled={!available}
                   onClick={() => selectDial(n)}
-                  aria-label={`${step === 'hour' ? 'Hour' : 'Minute'} ${n === 0 ? '00' : n}${available ? ', available' : ', unavailable'}`}
+                  aria-label={`Hour ${n}${available ? ', available' : ', unavailable'}`}
                   aria-pressed={selected}
                   className={`clock-dial__number absolute z-[2] inline-flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-sm font-bold transition-[background-color,color,transform] duration-200 ${
                     selected

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Game, Poster, Station } from '../../types/models';
 import { PosterVisual } from '../common/PosterVisual';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 
 interface GamePosterCarouselProps {
   station: Station;
@@ -104,9 +104,9 @@ export const GamePosterCarousel: React.FC<GamePosterCarouselProps> = ({
           type="button"
           onClick={() => onSelectGame(station.id, game.id)}
           aria-label={`Book ${game.name} on ${station.shortName} (${formatCurrency(
-            game.pricePer30Min,
+            getGamePricePerHour(game),
             currencySymbol
-          )} per 30 min)`}
+          )} per hour)`}
           className="block h-full w-full text-left focus-visible:outline-none"
         >
           <PosterVisual
@@ -201,10 +201,10 @@ export const GamePosterCarousel: React.FC<GamePosterCarouselProps> = ({
                   isFeatured ? 'text-base sm:text-lg' : 'text-sm'
                 }`}
               >
-                {formatCurrency(game.pricePer30Min, currencySymbol)}
+                {formatCurrency(getGamePricePerHour(game), currencySymbol)}
               </span>
               <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-[#cbbcd9]">
-                per 30 min
+                per 1 hr
               </span>
             </div>
           </div>

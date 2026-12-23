@@ -9,13 +9,18 @@ import {
 } from '../types/models';
 import {
   BLOCK_DURATION_MINUTES,
-  isValid30MinAlignedRange,
+  getHourlySlotsOverlapping,
+  isValidSlotAlignedRange,
   minutesToTime,
   sessionsOverlap,
-  splitInto30MinBlocks,
+  splitIntoHourlyBlocks,
   timeToMinutes,
 } from '../utils/dateTime';
-import { calculateBookingTotal, calculateSessionQuote } from '../utils/priceCalculator';
+import {
+  calculateBookingTotal,
+  calculateSessionQuote,
+  getGamePricePerHour,
+} from '../utils/priceCalculator';
 import { generateRecordId, generateUniqueBookingId } from '../utils/bookingId';
 import { validateCheckoutForm } from '../utils/validators';
 import { isGameComingSoon } from '../utils/gameStatus';
@@ -48,7 +53,7 @@ export function getActiveSessionsForStationDate(
 }
 
 /**
- * Computes all 30-minute time slots for a physical station on a specific date,
+ * Computes all hourly time slots for a physical station on a specific date,
  * incorporating global operating hours, station schedule extensions, custom-added slots,
  * removed unbooked slots, admin disabled slots, and active bookings.
  */
@@ -67,16 +72,24 @@ export function getComputedSlotsForStation(
   const closeTime = store.settings.open24Hours
     ? '24:00'
     : extension?.closeTime || store.settings.operatingCloseTime || '22:00';
-  const removedSet = new Set(extension?.removedStartTimes || []);
+  const removedSet = new Set(
+    (extension?.removedStartTimes || []).map((time) => {
+      const minutes = timeToMinutes(time);
+      return Number.isNaN(minutes)
+        ? time
+        : minutesToTime(Math.floor(minutes / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES);
+    })
+  );
 
   const openMins = timeToMinutes(openTime);
   const closeMins = timeToMinutes(closeTime);
 
-  // Build unique set of 30-min start times
+  // Build unique set of hourly start times.
   const slotMap = new Map<string, { startTime: string; endTime: string; isCustomAdded: boolean }>();
 
   if (!Number.isNaN(openMins) && !Number.isNaN(closeMins) && closeMins > openMins) {
-    for (let t = openMins; t + BLOCK_DURATION_MINUTES <= closeMins; t += BLOCK_DURATION_MINUTES) {
+    const firstStart = Math.ceil(openMins / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES;
+    for (let t = firstStart; t + BLOCK_DURATION_MINUTES <= closeMins; t += BLOCK_DURATION_MINUTES) {
       const startTime = minutesToTime(t);
       if (removedSet.has(startTime)) continue;
       slotMap.set(startTime, {
@@ -94,26 +107,26 @@ export function getComputedSlotsForStation(
 
   for (const ov of overridesForDay) {
     if (ov.state === 'custom-added') {
-      slotMap.set(ov.startTime, {
-        startTime: ov.startTime,
-        endTime: ov.endTime,
+      const overrideMinutes = timeToMinutes(ov.startTime);
+      if (Number.isNaN(overrideMinutes)) continue;
+      const startTime = minutesToTime(
+        Math.floor(overrideMinutes / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES
+      );
+      slotMap.set(startTime, {
+        startTime,
+        endTime: minutesToTime(timeToMinutes(startTime) + BLOCK_DURATION_MINUTES),
         isCustomAdded: true,
       });
     }
   }
 
-  const disabledMap = new Map<string, string>();
-  for (const ov of overridesForDay) {
-    if (ov.state === 'disabled') {
-      disabledMap.set(ov.startTime, ov.reason || 'Unavailable');
-    }
-  }
+  const disabledOverrides = overridesForDay.filter((ov) => ov.state === 'disabled');
 
   const activeBookings = getActiveSessionsForStationDate(store, stationId, date);
 
   // Ensure any slot currently occupied by an active booking always appears
   for (const active of activeBookings) {
-    const blocks = splitInto30MinBlocks(active.session.startTime, active.session.endTime);
+    const blocks = getHourlySlotsOverlapping(active.session.startTime, active.session.endTime);
     for (const block of blocks) {
       if (!slotMap.has(block.startTime)) {
         slotMap.set(block.startTime, {
@@ -149,14 +162,17 @@ export function getComputedSlotsForStation(
       };
     }
 
-    if (disabledMap.has(base.startTime)) {
+    const disabledOverride = disabledOverrides.find((override) =>
+      sessionsOverlap(base.startTime, base.endTime, override.startTime, override.endTime)
+    );
+    if (disabledOverride) {
       return {
         stationId,
         date,
         startTime: base.startTime,
         endTime: base.endTime,
         status: 'disabled',
-        reason: disabledMap.get(base.startTime),
+        reason: disabledOverride.reason || 'Unavailable',
         isCustomAdded: base.isCustomAdded,
       };
     }
@@ -178,7 +194,7 @@ export interface SessionValidationResult {
 }
 
 /**
- * Validates a single session request against station/game status, 30-min rules,
+ * Validates a single session request against station/game status, hourly rules,
  * available schedule blocks, disabled overrides, and existing active bookings.
  */
 export function validateSessionRequest(
@@ -206,17 +222,20 @@ export function validateSessionRequest(
     return { valid: false, error: `"${game.name}" is currently disabled and cannot be booked.` };
   }
 
-  const minDuration = store.settings.minBookingDurationMinutes || BLOCK_DURATION_MINUTES;
-  if (!isValid30MinAlignedRange(session.startTime, session.endTime, minDuration)) {
+  const minDuration = Math.max(
+    BLOCK_DURATION_MINUTES,
+    store.settings.minBookingDurationMinutes || BLOCK_DURATION_MINUTES
+  );
+  if (!isValidSlotAlignedRange(session.startTime, session.endTime, minDuration)) {
     return {
       valid: false,
-      error: `Booking must be at least ${minDuration} minutes in 30-minute increments.`,
+      error: `Booking must be at least ${minDuration} minutes in one-hour increments.`,
     };
   }
 
   const computedSlots = getComputedSlotsForStation(store, session.stationId, session.date);
   const slotByStart = new Map(computedSlots.map((s) => [s.startTime, s]));
-  const requiredBlocks = splitInto30MinBlocks(session.startTime, session.endTime);
+  const requiredBlocks = splitIntoHourlyBlocks(session.startTime, session.endTime);
 
   for (const block of requiredBlocks) {
     const slot = slotByStart.get(block.startTime);
@@ -347,7 +366,11 @@ export function buildConfirmedBooking(
   const bookedSessions: BookedSession[] = draftSessions.map((draft) => {
     const station = store.stations.find((s) => s.id === draft.stationId)!;
     const game = store.games.find((g) => g.id === draft.gameId)!;
-    const quote = calculateSessionQuote(draft.startTime, draft.endTime, game.pricePer30Min);
+    const quote = calculateSessionQuote(
+      draft.startTime,
+      draft.endTime,
+      getGamePricePerHour(game)
+    );
 
     return {
       id: generateRecordId('sess'),
@@ -360,7 +383,7 @@ export function buildConfirmedBooking(
       endTime: draft.endTime,
       durationMinutes: quote.durationMinutes,
       blockCount: quote.blockCount,
-      capturedRate: quote.ratePer30Min,
+      capturedRate: quote.ratePerSlot,
       total: quote.sessionTotal,
     };
   });

@@ -27,7 +27,7 @@ import {
 } from '../../services/catalogService';
 import { processUploadedPosterFile } from '../../services/posterUploadService';
 import { ASSET_PATHS } from '../../data/seedData';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getDefaultPricePerHour, getGamePricePerHour } from '../../utils/priceCalculator';
 import { isGameComingSoon } from '../../utils/gameStatus';
 
 interface FieldErrors {
@@ -51,7 +51,7 @@ export const AdminGamesPage: React.FC = () => {
   const [newStationId, setNewStationId] = useState<StationId>('ps4');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newPrice, setNewPrice] = useState(String(store.settings.defaultPricePer30Min));
+  const [newPrice, setNewPrice] = useState(String(getDefaultPricePerHour(store.settings)));
   const [newEnabled, setNewEnabled] = useState(true);
   const [newStatus, setNewStatus] = useState<'Available' | 'Coming soon' | 'Hidden'>('Available');
   const [newVideoPath, setNewVideoPath] = useState('');
@@ -102,7 +102,7 @@ export const AdminGamesPage: React.FC = () => {
   const openAddModal = () => {
     setNewName('');
     setNewDesc('');
-    setNewPrice(String(store.settings.defaultPricePer30Min));
+    setNewPrice(String(getDefaultPricePerHour(store.settings)));
     setNewEnabled(true);
     setNewStatus('Available');
     setNewVideoPath('');
@@ -153,7 +153,7 @@ export const AdminGamesPage: React.FC = () => {
       stationId: newStationId,
       name: newName,
       description: newDesc.trim() || `Play ${newName.trim()} on our dedicated gaming setup.`,
-      pricePer30Min: numericPrice,
+      pricePerHour: numericPrice,
       enabled: newEnabled,
       status: newStatus,
       comingSoon: newStatus === 'Coming soon',
@@ -176,7 +176,7 @@ export const AdminGamesPage: React.FC = () => {
     setEditingGame(game);
     setEditName(game.name);
     setEditDesc(game.description);
-    setEditPrice(String(game.pricePer30Min));
+    setEditPrice(String(getGamePricePerHour(game)));
     setEditStatus(
       isGameComingSoon(game)
         ? 'Coming soon'
@@ -198,7 +198,7 @@ export const AdminGamesPage: React.FC = () => {
     }
     const numericPrice = Number(editPrice);
     if (!editPrice.trim() || Number.isNaN(numericPrice) || numericPrice <= 0) {
-      errs.price = 'Price per 30 minutes must be greater than 0.';
+      errs.price = 'Price per hour must be greater than 0.';
     }
     if (Object.keys(errs).length > 0) {
       setEditErrors(errs);
@@ -208,7 +208,7 @@ export const AdminGamesPage: React.FC = () => {
     const res = updateGame(editingGame.id, {
       name: editName,
       description: editDesc,
-      pricePer30Min: numericPrice,
+      pricePerHour: numericPrice,
       status: editStatus,
       enabled: editStatus !== 'Hidden',
       comingSoon: editStatus === 'Coming soon',
@@ -410,7 +410,7 @@ export const AdminGamesPage: React.FC = () => {
                           )}
                         </h3>
                         <span className="font-mono-tabular text-sm font-bold text-pink-300 whitespace-nowrap shrink-0">
-                          {formatCurrency(game.pricePer30Min, store.settings.currencySymbol)} / 30m
+                          {formatCurrency(getGamePricePerHour(game), store.settings.currencySymbol)} / 1 hr
                         </span>
                       </div>
                       <p className="text-xs text-[#cbbcd9] line-clamp-2 leading-relaxed">
@@ -543,7 +543,7 @@ export const AdminGamesPage: React.FC = () => {
                   Add New Game
                 </h2>
                 <p className="text-xs text-[#cbbcd9]">
-                  Assign a screen, set the 30-minute price, and preview the poster before saving.
+                  Assign a screen, set the hourly price, and preview the poster before saving.
                 </p>
               </div>
               <button
@@ -588,7 +588,7 @@ export const AdminGamesPage: React.FC = () => {
                     htmlFor="add-game-price"
                     className="block text-xs font-semibold text-[#d9cce8] mb-1.5"
                   >
-                    Price per 30 Minutes ({store.settings.currencySymbol}) *
+                    Price per Hour ({store.settings.currencySymbol}) *
                   </label>
                   <input
                     id="add-game-price"
@@ -847,7 +847,7 @@ export const AdminGamesPage: React.FC = () => {
                   htmlFor="edit-game-price"
                   className="block text-xs font-semibold text-[#d9cce8] mb-1.5"
                 >
-                  Price per 30 Minutes ({store.settings.currencySymbol}) *
+                  Price per Hour ({store.settings.currencySymbol}) *
                 </label>
                 <input
                   id="edit-game-price"

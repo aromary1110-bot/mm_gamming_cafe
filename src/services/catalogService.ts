@@ -13,7 +13,12 @@ import { buildConfirmedBooking } from './bookingEngine';
 import { loadStore, SaveStoreResult, tryUpdateStore, updateStore } from './storageService';
 import { isPersistablePosterPath } from './posterUploadService';
 import { generateRecordId } from '../utils/bookingId';
-import { minutesToTime, timeToMinutes, BLOCK_DURATION_MINUTES } from '../utils/dateTime';
+import {
+  minutesToTime,
+  sessionsOverlap,
+  timeToMinutes,
+  BLOCK_DURATION_MINUTES,
+} from '../utils/dateTime';
 
 // ---- Customer & Booking Operations ----
 
@@ -132,7 +137,7 @@ export function addGame(input: {
   stationId: StationId;
   name: string;
   description: string;
-  pricePer30Min: number;
+  pricePerHour: number;
   enabled: boolean;
   status?: 'Available' | 'Coming soon' | 'Hidden';
   comingSoon?: boolean;
@@ -145,9 +150,9 @@ export function addGame(input: {
   if (!cleanName) {
     return { ok: false, error: 'Game name is required.' };
   }
-  const numericPrice = Number(input.pricePer30Min);
+  const numericPrice = Number(input.pricePerHour);
   if (Number.isNaN(numericPrice) || numericPrice <= 0) {
-    return { ok: false, error: 'Price per 30 minutes must be greater than 0.' };
+    return { ok: false, error: 'Price per hour must be greater than 0.' };
   }
   const cleanPosterPath = (input.posterImagePath || '').trim();
   if (cleanPosterPath && !isPersistablePosterPath(cleanPosterPath)) {
@@ -160,7 +165,8 @@ export function addGame(input: {
     stationId: input.stationId,
     name: cleanName,
     description: input.description.trim() || `Play ${cleanName} on our dedicated gaming setup.`,
-    pricePer30Min: Math.round(numericPrice),
+    pricePer30Min: numericPrice / 2,
+    pricePerHour: Math.round(numericPrice),
     enabled: input.status === 'Hidden' ? false : input.enabled,
     status: input.status || (input.enabled ? 'Available' : 'Hidden'),
     comingSoon: input.comingSoon ?? input.status === 'Coming soon',
@@ -192,16 +198,18 @@ export function addGame(input: {
 
 export function updateGame(
   gameId: string,
-  updates: Partial<Pick<Game, 'name' | 'description' | 'pricePer30Min' | 'enabled' | 'stationId' | 'status' | 'comingSoon' | 'archived' | 'highlights' | 'videoPath' | 'displayOrder'>>
+  updates: Partial<Pick<Game, 'name' | 'description' | 'pricePer30Min' | 'pricePerHour' | 'enabled' | 'stationId' | 'status' | 'comingSoon' | 'archived' | 'highlights' | 'videoPath' | 'displayOrder'>>
 ): SaveStoreResult {
   if (updates.name !== undefined && !updates.name.trim()) {
     return { ok: false, error: 'Game name cannot be empty.' };
   }
   if (
-    updates.pricePer30Min !== undefined &&
-    (Number.isNaN(Number(updates.pricePer30Min)) || Number(updates.pricePer30Min) <= 0)
+    (updates.pricePerHour !== undefined &&
+      (Number.isNaN(Number(updates.pricePerHour)) || Number(updates.pricePerHour) <= 0)) ||
+    (updates.pricePer30Min !== undefined &&
+      (Number.isNaN(Number(updates.pricePer30Min)) || Number(updates.pricePer30Min) <= 0))
   ) {
-    return { ok: false, error: 'Price per 30 minutes must be greater than 0.' };
+    return { ok: false, error: 'Price per hour must be greater than 0.' };
   }
 
   return tryUpdateStore((store) => {
@@ -217,9 +225,17 @@ export function updateGame(
           description:
             updates.description !== undefined ? updates.description.trim() : g.description,
           pricePer30Min:
-            updates.pricePer30Min !== undefined
-              ? Math.round(Number(updates.pricePer30Min))
-              : g.pricePer30Min,
+            updates.pricePerHour !== undefined
+              ? Number(updates.pricePerHour) / 2
+              : updates.pricePer30Min !== undefined
+                ? Math.round(Number(updates.pricePer30Min))
+                : g.pricePer30Min,
+          pricePerHour:
+            updates.pricePerHour !== undefined
+              ? Math.round(Number(updates.pricePerHour))
+              : updates.pricePer30Min !== undefined
+                ? Math.round(Number(updates.pricePer30Min) * 2)
+                : g.pricePerHour ?? g.pricePer30Min * 2,
           enabled:
             updates.status !== undefined
               ? updates.status !== 'Hidden'
@@ -457,13 +473,12 @@ export function setSlotDisabled(
   const endTime = minutesToTime(timeToMinutes(startTime) + BLOCK_DURATION_MINUTES);
   return updateStore((store) => {
     const filtered = store.slotOverrides.filter(
-      (o) =>
-        !(
-          o.stationId === stationId &&
-          o.date === date &&
-          o.startTime === startTime &&
-          o.state === 'disabled'
-        )
+      (o) => !(
+        o.stationId === stationId &&
+        o.date === date &&
+        o.state === 'disabled' &&
+        sessionsOverlap(startTime, endTime, o.startTime, o.endTime)
+      )
     );
     if (!disabled) {
       return { ...store, slotOverrides: filtered };
@@ -491,13 +506,20 @@ export function addCustomSlot(
   date: string,
   startTime: string
 ): GameCentreStore {
-  const endTime = minutesToTime(timeToMinutes(startTime) + BLOCK_DURATION_MINUTES);
+  const slotStart = minutesToTime(
+    Math.floor(timeToMinutes(startTime) / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES
+  );
+  const endTime = minutesToTime(timeToMinutes(slotStart) + BLOCK_DURATION_MINUTES);
   return updateStore((store) => {
     const nextExtensions = store.scheduleExtensions.map((ext) =>
       ext.stationId === stationId && ext.date === date
         ? {
             ...ext,
-            removedStartTimes: ext.removedStartTimes.filter((t) => t !== startTime),
+            removedStartTimes: ext.removedStartTimes.filter((t) => {
+              const time = timeToMinutes(t);
+              return Number.isNaN(time) ||
+                Math.floor(time / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES !== timeToMinutes(slotStart);
+            }),
           }
         : ext
     );
@@ -506,8 +528,9 @@ export function addCustomSlot(
       (o) =>
         o.stationId === stationId &&
         o.date === date &&
-        o.startTime === startTime &&
-        o.state === 'custom-added'
+        o.state === 'custom-added' &&
+        Math.floor(timeToMinutes(o.startTime) / BLOCK_DURATION_MINUTES) *
+          BLOCK_DURATION_MINUTES === timeToMinutes(slotStart)
     );
     if (exists) {
       return { ...store, scheduleExtensions: nextExtensions };
@@ -521,7 +544,7 @@ export function addCustomSlot(
           id: generateRecordId('slot'),
           stationId,
           date,
-          startTime,
+          startTime: slotStart,
           endTime,
           state: 'custom-added',
         },
@@ -536,8 +559,18 @@ export function removeUnbookedSlot(
   startTime: string
 ): GameCentreStore {
   return updateStore((store) => {
+    const startMinutes = timeToMinutes(startTime);
+    const slotStart = Number.isNaN(startMinutes)
+      ? startTime
+      : minutesToTime(Math.floor(startMinutes / BLOCK_DURATION_MINUTES) * BLOCK_DURATION_MINUTES);
     const nextOverrides = store.slotOverrides.filter(
-      (o) => !(o.stationId === stationId && o.date === date && o.startTime === startTime)
+      (o) =>
+        !(
+          o.stationId === stationId &&
+          o.date === date &&
+          Math.floor(timeToMinutes(o.startTime) / BLOCK_DURATION_MINUTES) *
+            BLOCK_DURATION_MINUTES === timeToMinutes(slotStart)
+        )
     );
 
     const existingExt = store.scheduleExtensions.find(
@@ -549,7 +582,7 @@ export function removeUnbookedSlot(
         ext.stationId === stationId && ext.date === date
           ? {
               ...ext,
-              removedStartTimes: Array.from(new Set([...ext.removedStartTimes, startTime])),
+              removedStartTimes: Array.from(new Set([...ext.removedStartTimes, slotStart])),
             }
           : ext
       );
@@ -561,7 +594,7 @@ export function removeUnbookedSlot(
           date,
           openTime: store.settings.operatingOpenTime,
           closeTime: store.settings.operatingCloseTime,
-          removedStartTimes: [startTime],
+          removedStartTimes: [slotStart],
         },
       ];
     }

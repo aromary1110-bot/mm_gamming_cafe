@@ -231,7 +231,7 @@ export const AdminBookingsPage: React.FC = () => {
                             <div key={s.id} className="text-xs text-[#e2d6f0]">
                               <span className="font-semibold text-white">{s.gameName}</span> ·{' '}
                               {s.stationName} · {formatReadableDate(s.date)}{' '}
-                              <span className="font-mono-tabular text-pink-200">
+                              <span className="whitespace-nowrap font-mono-tabular text-pink-200">
                                 ({formatTimeRange12Hour(s.startTime, s.endTime)})
                               </span>
                             </div>
@@ -325,7 +325,10 @@ export const AdminBookingsPage: React.FC = () => {
                   {booking.sessions.map((s) => (
                     <p key={s.id} className="text-xs text-[#e2d6f0]">
                       <strong className="text-white">{s.gameName}</strong> · {s.stationName} ·{' '}
-                      {formatReadableDate(s.date)} ({formatTimeRange12Hour(s.startTime, s.endTime)})
+                      {formatReadableDate(s.date)}{' '}
+                      <span className="whitespace-nowrap">
+                        ({formatTimeRange12Hour(s.startTime, s.endTime)})
+                      </span>
                     </p>
                   ))}
                 </div>

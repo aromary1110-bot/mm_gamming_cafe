@@ -13,10 +13,15 @@ import {
   getTodayDateString,
   minutesToTime,
   sessionsOverlap,
-  splitInto30MinBlocks,
+  splitIntoHourlyBlocks,
   timeToMinutes,
 } from '../../utils/dateTime';
-import { calculateBookingTotal, calculateSessionQuote, formatCurrency } from '../../utils/priceCalculator';
+import {
+  calculateBookingTotal,
+  calculateSessionQuote,
+  formatCurrency,
+  getGamePricePerHour,
+} from '../../utils/priceCalculator';
 import { generateRecordId } from '../../utils/bookingId';
 import { CustomerValidationErrors, validateCheckoutForm } from '../../utils/validators';
 import { getPosterUrl, STATION_THEME } from '../../data/gameMedia';
@@ -112,14 +117,14 @@ export const BookingPage: React.FC = () => {
 
   const selectedRangeStarts = useMemo(() => {
     if (!selectedStartTime || !selectedEndTime) return new Set<string>();
-    return new Set(splitInto30MinBlocks(selectedStartTime, selectedEndTime).map((b) => b.startTime));
+    return new Set(splitIntoHourlyBlocks(selectedStartTime, selectedEndTime).map((b) => b.startTime));
   }, [selectedStartTime, selectedEndTime]);
 
   const inCartStarts = useMemo(() => {
     const set = new Set<string>();
     for (const s of cartSessions) {
       if (s.stationId === stationId && s.date === date) {
-        for (const b of splitInto30MinBlocks(s.startTime, s.endTime)) set.add(b.startTime);
+        for (const b of splitIntoHourlyBlocks(s.startTime, s.endTime)) set.add(b.startTime);
       }
     }
     return set;
@@ -132,7 +137,11 @@ export const BookingPage: React.FC = () => {
 
   const currentQuote = useMemo(() => {
     if (!currentGame || !selectedStartTime || !selectedEndTime) return null;
-    return calculateSessionQuote(selectedStartTime, selectedEndTime, currentGame.pricePer30Min);
+    return calculateSessionQuote(
+      selectedStartTime,
+      selectedEndTime,
+      getGamePricePerHour(currentGame)
+    );
   }, [currentGame, selectedStartTime, selectedEndTime]);
 
   const dayChips = useMemo(() => {
@@ -151,7 +160,10 @@ export const BookingPage: React.FC = () => {
   const go = useCallback((n: number) => {
     setStep(n);
     setMaxStep((m) => Math.max(m, n));
-    window.setTimeout(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+    window.setTimeout(() => {
+      const behavior = window.matchMedia('(max-width: 767px)').matches ? 'auto' : 'smooth';
+      topRef.current?.scrollIntoView({ behavior, block: 'start' });
+    }, 30);
   }, []);
 
   const resetTimeSelection = () => {
@@ -165,14 +177,14 @@ export const BookingPage: React.FC = () => {
     setFeedback(null);
     if (!selectedStartTime) {
       setSelectedStartTime(start);
-      const end = minutesToTime(timeToMinutes(start) + 30);
+      const end = minutesToTime(timeToMinutes(start) + 60);
       setSelectedEndTime(end);
       return;
     }
     const startMins = timeToMinutes(selectedStartTime);
     const clickedMins = timeToMinutes(start);
     if (clickedMins > startMins) {
-      const end = minutesToTime(clickedMins + 30);
+      const end = minutesToTime(clickedMins + 60);
       if (currentGame) {
         const candidate: DraftSessionInput = { id: 'grid-probe', stationId, gameId: currentGame.id, date, startTime: selectedStartTime, endTime: end };
         const check = validateSessionRequest(store, candidate);
@@ -180,10 +192,10 @@ export const BookingPage: React.FC = () => {
       }
       setSelectedEndTime(end);
     } else if (clickedMins === startMins) {
-      setSelectedEndTime(minutesToTime(startMins + 30));
+      setSelectedEndTime(minutesToTime(startMins + 60));
     } else {
       setSelectedStartTime(start);
-      setSelectedEndTime(minutesToTime(clickedMins + 30));
+      setSelectedEndTime(minutesToTime(clickedMins + 60));
     }
   };
 
@@ -272,7 +284,11 @@ export const BookingPage: React.FC = () => {
           stationShortName: st?.shortName || draft.stationId,
           stationName: st?.name || draft.stationId,
           gameName: gm?.name || draft.gameId,
-          quote: calculateSessionQuote(draft.startTime, draft.endTime, gm?.pricePer30Min || 0),
+          quote: calculateSessionQuote(
+            draft.startTime,
+            draft.endTime,
+            gm ? getGamePricePerHour(gm) : 0
+          ),
         };
       }),
     [cartSessions, store.stations, store.games]
@@ -352,7 +368,7 @@ export const BookingPage: React.FC = () => {
         onChange={(time) => {
           if (clockPicker === 'start') {
             setSelectedStartTime(time);
-            setSelectedEndTime(minutesToTime(timeToMinutes(time) + 30));
+            setSelectedEndTime(minutesToTime(timeToMinutes(time) + 60));
           } else {
             if (!currentGame) return;
             const candidate: DraftSessionInput = {
@@ -398,7 +414,7 @@ export const BookingPage: React.FC = () => {
           <div ref={topRef} className="scroll-mt-24">
             <h1 className="mm-display text-[clamp(2.25rem,5vw,3.75rem)]">Book your session</h1>
             <p className="mm-muted mt-3 max-w-xl text-base">
-              No payment online. You pay at the counter. Sessions run in {store.settings.minBookingDurationMinutes}-minute
+              No payment online. You pay at the counter. Sessions run in one-hour
               blocks and you get a Booking ID straight away.
               {' '}<strong>{store.settings.open24Hours ? 'Open 24 hours.' : `Open ${store.settings.operatingOpenTime} – ${store.settings.operatingCloseTime}.`}</strong>
             </p>
@@ -482,7 +498,7 @@ export const BookingPage: React.FC = () => {
                         const stationGames = store.games.filter((g) => g.stationId === station.id && !g.archived && g.status !== 'Hidden');
                         const games = stationGames.filter(isGameBookable);
                         const comingSoonCount = stationGames.filter(isGameComingSoon).length;
-                        const from = games.length ? Math.min(...games.map((g) => g.pricePer30Min)) : null;
+                        const from = games.length ? Math.min(...games.map(getGamePricePerHour)) : null;
                         const imgGame = games[0] || stationGames[0];
                         const img = imgGame ? getPosterUrl(store, imgGame.id) : '';
                         const active = station.id === stationId;
@@ -516,7 +532,7 @@ export const BookingPage: React.FC = () => {
                               <span className="mt-1 block text-sm text-white/85">
                                 {games.length} {games.length === 1 ? 'game' : 'games'}
                                 {comingSoonCount > 0 && ` · +${comingSoonCount} coming soon`}
-                                {from !== null && ` · from ${formatCurrency(from, symbol)} / 30 min`}
+                                {from !== null && ` · from ${formatCurrency(from, symbol)} / 1 hr`}
                               </span>
                             </span>
                           </button>
@@ -576,7 +592,7 @@ export const BookingPage: React.FC = () => {
                                     <span className="mt-0.5 line-clamp-2 block text-sm text-white/85">{game.description}</span>
                                   </span>
                                   <span className="shrink-0 text-sm font-semibold">
-                                    {comingSoon ? 'Coming soon' : <>{formatCurrency(game.pricePer30Min, symbol)}<span className="block text-xs font-normal text-white/85">per 30 min</span></>}
+                                    {comingSoon ? 'Coming soon' : <>{formatCurrency(getGamePricePerHour(game), symbol)}<span className="block text-xs font-normal text-white/85">per 1 hr</span></>}
                                   </span>
                                 </span>
                               </button>
@@ -668,7 +684,7 @@ export const BookingPage: React.FC = () => {
                             No slots are scheduled for {currentStation.shortName} on {formatReadableDate(date)}. Try another date.
                           </p>
                         ) : (
-                          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                          <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                             {computedSlots.map((slot) => {
                               const isBooked = slot.status === 'booked';
                               const isDisabled = slot.status === 'disabled';
@@ -692,10 +708,12 @@ export const BookingPage: React.FC = () => {
                                   disabled={isBooked || isDisabled || isInCart}
                                   onClick={() => handleSlotPick(slot.startTime)}
                                   aria-pressed={isSelected}
-                                  aria-label={`${formatTime12Hour(slot.startTime)} to ${formatTime12Hour(slot.endTime)}, ${label}`}
+                                  aria-label={`${formatTimeRange12Hour(slot.startTime, slot.endTime)}, ${label}`}
                                   className="mm-slot"
                                 >
-                                  <span className="block font-mono text-sm font-bold tabular-nums">{formatTime12Hour(slot.startTime)}</span>
+                                  <span className="block whitespace-nowrap font-mono text-xs font-bold tabular-nums">
+                                    {formatTimeRange12Hour(slot.startTime, slot.endTime)}
+                                  </span>
                                   <span className="mt-0.5 block text-xs opacity-90">{label}</span>
                                 </button>
                               );
@@ -708,11 +726,11 @@ export const BookingPage: React.FC = () => {
                         {selectedStartTime && selectedEndTime && currentGame && currentQuote ? (
                           <p>
                             <strong>{currentGame.name}</strong> ·{' '}
-                            <span className="font-mono tabular-nums text-[var(--mm-accent)]">
+                            <span className="whitespace-nowrap font-mono tabular-nums text-[var(--mm-accent)]">
                               {formatTimeRange12Hour(selectedStartTime, selectedEndTime)}
                             </span>{' '}
                             · {currentQuote.blockCount} ×{' '}
-                            {formatCurrency(currentQuote.ratePer30Min, symbol)}) ={' '}
+                            {formatCurrency(currentQuote.ratePerSlot, symbol)} / 1 hr ={' '}
                             <strong>{formatCurrency(currentQuote.sessionTotal, symbol)}</strong>
                           </p>
                         ) : (
@@ -840,18 +858,16 @@ export const BookingPage: React.FC = () => {
                                 </div>
                                 <p className="mm-display text-2xl">{formatCurrency(item.quote.sessionTotal, symbol)}</p>
                               </div>
-                              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+                              <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                                 <div>
                                   <dt className="mm-subtle text-sm">Date</dt>
                                   <dd>{formatReadableDate(item.draft.date)}</dd>
                                 </div>
                                 <div>
-                                  <dt className="mm-subtle text-sm">Start</dt>
-                                  <dd className="font-mono tabular-nums">{formatTime12Hour(item.draft.startTime)}</dd>
-                                </div>
-                                <div>
-                                  <dt className="mm-subtle text-sm">End</dt>
-                                  <dd className="font-mono tabular-nums">{formatTime12Hour(item.draft.endTime)}</dd>
+                                  <dt className="mm-subtle text-sm">Time</dt>
+                                  <dd className="whitespace-nowrap font-mono tabular-nums">
+                                    {formatTimeRange12Hour(item.draft.startTime, item.draft.endTime)}
+                                  </dd>
                                 </div>
                               </dl>
                               <SessionCountdown
@@ -933,7 +949,7 @@ export const BookingPage: React.FC = () => {
                     </div>
                     <div className="flex justify-between gap-3">
                       <dt className="mm-subtle">Time</dt>
-                      <dd className="text-right font-mono tabular-nums">
+                      <dd className="whitespace-nowrap text-right font-mono tabular-nums">
                         {selectedStartTime && selectedEndTime ? formatTimeRange12Hour(selectedStartTime, selectedEndTime) : '—'}
                       </dd>
                     </div>
@@ -962,7 +978,7 @@ export const BookingPage: React.FC = () => {
                             </p>
                             <p className="mm-subtle mt-0.5 text-sm">
                               {formatReadableDate(item.draft.date)} ·{' '}
-                              <span className="font-mono tabular-nums">
+                              <span className="whitespace-nowrap font-mono tabular-nums">
                                 {formatTimeRange12Hour(item.draft.startTime, item.draft.endTime)}
                               </span>
                             </p>

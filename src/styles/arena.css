@@ -164,12 +164,70 @@
 
 /* Explorer panels */
 .mm-panel { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; background: var(--mm-panel); box-shadow: 0 14px 36px -24px rgba(34,24,53,0.55); isolation: isolate; text-align: left; color: #fff; }
+.mm-game-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 640px);
+}
+.mm-game-filter {
+  display: flex;
+  min-width: 0;
+  height: 90px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--mm-line);
+  border-radius: 999px;
+  background: var(--mm-surface);
+  color: var(--mm-text-dim);
+  padding: 0.1rem;
+  font-size: 14px;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+.mm-game-filter:hover {
+  border-color: var(--mm-accent);
+  color: var(--mm-text);
+}
+.mm-game-filter.is-selected {
+  border: 2px solid #E8467C;
+  background: linear-gradient(135deg, #FFE3EC, #FFEBD6);
+  color: #14183B;
+  box-shadow: 0 4px 12px rgba(232, 70, 124, 0.22);
+}
+.mm-game-filter__image {
+  display: block;
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+.mm-game-filter__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.mm-game-filter__label--ps4,
+.mm-game-filter__label--ps5 {
+  font-family: 'Orbitron', sans-serif;
+}
+.mm-game-filter__label--system {
+  font-family: 'Audiowide', sans-serif;
+  font-size: 0.82rem;
+}
+.mm-game-filter__label--jcb-sand {
+  font-family: 'Russo One', sans-serif;
+  font-weight: 400;
+}
 .mm-game-scroller {
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
-.mm-panel, .mm-section-games [role="tablist"], .mm-section-games [role="tablist"] button {
+.mm-panel, .mm-section-games [role="tablist"] button {
+  touch-action: pan-x pan-y;
+}
+.mm-section-games [role="tablist"] {
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
@@ -277,6 +335,72 @@
 @media (prefers-reduced-motion: reduce) {
   .mm-scene *, .mm-sheen::after, .mm-live-dot, .mm-drift-a, .mm-drift-b, .mm-drift-c { animation: none !important; }
   .mm-station, .mm-station__bg, .mm-panel { transition: none; }
+}
+
+@media (max-width: 767px) {
+  html { scroll-behavior: auto !important; }
+  .mm-header[data-solid='true'], .mm-mobile-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .mm-game-filters {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+  .mm-game-filters::-webkit-scrollbar { display: none; }
+  .mm-game-filter {
+    flex: 0 0 90px;
+    height: 70px;
+    scroll-snap-align: start;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .mm-game-filter__image {
+    width: 45px;
+    height: 45px;
+  }
+  .mm-game-filter__label {
+    font-size: 13px;
+  }
+  .mm-header { transition: none !important; }
+  .mm-live-dot { animation: none; box-shadow: none; }
+  .mm-station {
+    touch-action: pan-y;
+    transition: transform 160ms ease-out;
+    box-shadow: 0 4px 12px -10px rgba(34, 24, 53, 0.32);
+    will-change: transform;
+  }
+  .mm-station:hover { box-shadow: 0 4px 12px -10px rgba(34, 24, 53, 0.32); }
+  .mm-station__visual, .mm-about-art { pointer-events: none; }
+  .mm-station__light { display: none; }
+  .mm-panel { box-shadow: 0 4px 12px -10px rgba(34, 24, 53, 0.32); }
+  .mm-panel { transition: transform 150ms ease-out; }
+  .mm-panel:active { transform: scale(0.99); }
+  .mm-scene .mm-dust { filter: none; }
+  .mm-scene .mm-ember, .mm-scene .mm-streak, .mm-scene .mm-cockpit { box-shadow: none; }
+  .mm-race-lane { animation: none; }
+  .mm-race-smoke, .mm-race-motion-blur { filter: none !important; }
+  .mm-road { box-shadow: none; }
+  .mm-pulse-ring, .mm-success-icon { box-shadow: none; }
+  .mm-about-art { box-shadow: 0 8px 18px -14px rgba(34, 24, 53, 0.45); }
+  .mm-booking-summary { box-shadow: none; }
+  .mm-slot[data-state='selected']::after {
+    inset: 0;
+    transform: scale(0.1);
+    transform-origin: center;
+    animation: mm-slot-ripple-mobile 160ms ease-out;
+  }
+}
+
+@keyframes mm-slot-ripple-mobile {
+  to { transform: scale(1.35); opacity: 0; }
 }
 
 /* Booking */

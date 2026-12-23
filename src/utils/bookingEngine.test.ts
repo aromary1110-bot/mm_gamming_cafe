@@ -5,35 +5,85 @@ import {
   buildConfirmedBooking,
   getComputedSlotsForStation,
   validateAllDraftSessions,
+  validateSessionRequest,
 } from '../services/bookingEngine';
 import { calculateSessionQuote } from './priceCalculator';
 import { getTodayDateString, sessionsOverlap } from './dateTime';
 import { calculateDailyReport } from './reportCalculator';
 
 describe('Game Centre Booking Engine — Core Rules', () => {
-  it('calculates 30-minute block counts and session totals accurately', () => {
-    const q30 = calculateSessionQuote('10:00', '10:30', 150);
-    assert.equal(q30.durationMinutes, 30);
-    assert.equal(q30.blockCount, 1);
-    assert.equal(q30.sessionTotal, 150);
+  it('calculates hourly block counts and session totals accurately', () => {
+    const q60 = calculateSessionQuote('10:00', '11:00', 300);
+    assert.equal(q60.durationMinutes, 60);
+    assert.equal(q60.blockCount, 1);
+    assert.equal(q60.sessionTotal, 300);
 
-    const q90 = calculateSessionQuote('16:00', '17:30', 120);
-    assert.equal(q90.durationMinutes, 90);
-    assert.equal(q90.blockCount, 3);
-    assert.equal(q90.sessionTotal, 360);
+    const q120 = calculateSessionQuote('16:00', '18:00', 240);
+    assert.equal(q120.durationMinutes, 120);
+    assert.equal(q120.blockCount, 2);
+    assert.equal(q120.sessionTotal, 480);
   });
 
-  it('rejects bookings shorter than 30 minutes or misaligned with 30-min blocks', () => {
+  it('rejects bookings shorter than one hour or misaligned with hourly slots', () => {
     const store = createSeedData(new Date('2026-12-08T10:00:00'));
     const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
 
     const resShort = buildConfirmedBooking(
       store,
-      [{ id: 'd1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '16:00', endTime: '16:15' }],
+      [{ id: 'd1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '16:00', endTime: '16:30' }],
       { name: 'Test User', mobile: '9876543210' },
       true
     );
     assert.equal(resShort.ok, false);
+
+    const resMisaligned = buildConfirmedBooking(
+      store,
+      [{ id: 'd2', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '16:30', endTime: '17:30' }],
+      { name: 'Test User', mobile: '9876543210' },
+      true
+    );
+    assert.equal(resMisaligned.ok, false);
+  });
+
+  it('generates 24 hourly slots and keeps legacy half-hour bookings blocking their hour', () => {
+    const store = createSeedData(new Date('2026-12-08T10:00:00'));
+    const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
+    store.bookings.push({
+      id: 'GC-LEGACY-BOOKING',
+      customer: { name: 'Legacy Customer', mobile: '9876543210' },
+      createdAt: '2026-12-08T09:00:00.000Z',
+      status: 'Confirmed',
+      disclaimerAccepted: true,
+      sessions: [{
+        id: 'legacy-half-hour',
+        stationId: 'ps5',
+        stationName: 'Screen 1 – PS5',
+        gameId: 'gta-6',
+        gameName: 'GTA 6',
+        date: today,
+        startTime: '09:30',
+        endTime: '10:00',
+        durationMinutes: 30,
+        blockCount: 1,
+        capturedRate: 150,
+        total: 150,
+      }],
+      total: 150,
+      history: [],
+    });
+
+    const slots = getComputedSlotsForStation(store, 'ps5', today);
+    assert.equal(slots.length, 24);
+    assert.equal(slots.find((slot) => slot.startTime === '09:00')?.status, 'booked');
+    assert.equal(slots.find((slot) => slot.startTime === '10:00')?.status, 'available');
+    assert.equal(validateSessionRequest(store, {
+      id: 'legacy-hour-conflict',
+      stationId: 'ps5',
+      gameId: 'gta-6',
+      date: today,
+      startTime: '09:00',
+      endTime: '10:00',
+    }).valid, false);
   });
 
   it('prevents overlapping bookings on the same physical station (including shared PS4 games)', () => {
@@ -41,22 +91,22 @@ describe('Game Centre Booking Engine — Core Rules', () => {
     const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
 
     // PS4 already has GTA 5 booked from 14:00–15:00 in seed data.
-    // Booking God of War 3 on PS4 from 14:30–15:30 MUST fail!
+    // Booking God of War 3 on PS4 from 14:00–15:00 MUST fail!
     const conflictCheck = validateAllDraftSessions(store, [
       {
         id: 'd-ps4-overlap',
         stationId: 'ps4',
         gameId: 'god-of-war-3',
         date: today,
-        startTime: '14:30',
-        endTime: '15:30',
+        startTime: '14:00',
+        endTime: '15:00',
       },
     ]);
     assert.equal(conflictCheck.valid, false);
     assert.equal(conflictCheck.conflictingSessionIds.includes('d-ps4-overlap'), true);
 
-    // Adjacent slot 15:00–15:30 does NOT overlap
-    assert.equal(sessionsOverlap('14:00', '15:00', '15:00', '15:30'), false);
+    // Adjacent slot 15:00–16:00 does NOT overlap
+    assert.equal(sessionsOverlap('14:00', '15:00', '15:00', '16:00'), false);
     const adjacentCheck = validateAllDraftSessions(store, [
       {
         id: 'd-ps4-adj',
@@ -64,7 +114,7 @@ describe('Game Centre Booking Engine — Core Rules', () => {
         gameId: 'god-of-war-3',
         date: today,
         startTime: '15:00',
-        endTime: '15:30',
+        endTime: '16:00',
       },
     ]);
     assert.equal(adjacentCheck.valid, true);
@@ -88,7 +138,9 @@ describe('Game Centre Booking Engine — Core Rules', () => {
     if (res.ok) {
       assert.equal(res.booking.status, 'Confirmed');
       assert.equal(res.booking.sessions.length, 2);
-      assert.equal(res.booking.total, 540); // 2*150 + 2*120 = 300 + 240
+      assert.equal(res.booking.total, 540); // 300 + 240
+      assert.equal(res.booking.sessions[0].blockCount, 1);
+      assert.equal(res.booking.sessions[0].capturedRate, 300);
       assert.match(res.booking.id, /^GC-\d{8}-\d+$/);
     }
   });
@@ -97,12 +149,12 @@ describe('Game Centre Booking Engine — Core Rules', () => {
     const store = createSeedData(new Date('2026-12-08T10:00:00'));
     const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
 
-    // System 13:00–13:30 is disabled in seed data
+    // System 13:00–13:30 is disabled in seed data, so its containing hour is unavailable.
     const res = buildConfirmedBooking(
       store,
       [
-        { id: 'ok-1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '18:00', endTime: '18:30' },
-        { id: 'bad-disabled', stationId: 'system', gameId: 'assetto-corsa', date: today, startTime: '13:00', endTime: '13:30' },
+        { id: 'ok-1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '18:00', endTime: '19:00' },
+        { id: 'bad-disabled', stationId: 'system', gameId: 'assetto-corsa', date: today, startTime: '13:00', endTime: '14:00' },
       ],
       { name: 'Priya Menon', mobile: '9123456789' },
       true
@@ -120,7 +172,7 @@ describe('Game Centre Booking Engine — Core Rules', () => {
 
     const res = buildConfirmedBooking(
       store,
-      [{ id: 'd1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '18:00', endTime: '18:30' }],
+      [{ id: 'd1', stationId: 'ps5', gameId: 'gta-6', date: today, startTime: '18:00', endTime: '19:00' }],
       { name: 'Priya Menon', mobile: '9123456789' },
       false
     );
@@ -136,7 +188,7 @@ describe('Game Centre Booking Engine — Core Rules', () => {
       gameId: 'jcb-sand-game',
       date: today,
       startTime: '18:00',
-      endTime: '18:30',
+      endTime: '19:00',
     };
 
     const rejected = buildConfirmedBooking(
@@ -168,12 +220,12 @@ describe('Game Centre Booking Engine — Core Rules', () => {
     const store = createSeedData(new Date('2026-12-08T10:00:00'));
     const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
 
-    // Seed has a Cancelled booking on jcb-sand 15:00–15:30 -> must appear available!
+    // Seed has a Cancelled booking on jcb-sand 15:00–15:30 -> its hour is available.
     const jcbSlots = getComputedSlotsForStation(store, 'jcb-sand', today);
     const slot15 = jcbSlots.find((s) => s.startTime === '15:00');
     assert.equal(slot15?.status, 'available');
 
-    // Daily report revenue = Confirmed(300 + 200) + Completed(240) = 740 (excludes Cancelled 100)
+    // Daily report values remain based on stored historical booking totals.
     const report = calculateDailyReport(store, today);
     assert.equal(report.totalRevenue, 740);
     assert.equal(report.cancelledValue, 100);

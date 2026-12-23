@@ -22,7 +22,15 @@ import {
   removeUnbookedSlot,
   setSlotDisabled,
 } from '../../services/catalogService';
-import { formatReadableDate, formatTime12Hour, getTodayDateString } from '../../utils/dateTime';
+import {
+  BLOCK_DURATION_MINUTES,
+  formatReadableDate,
+  formatTime12Hour,
+  formatTimeRange12Hour,
+  getTodayDateString,
+  minutesToTime,
+  timeToMinutes,
+} from '../../utils/dateTime';
 
 function getOffsetDateString(daysOffset: number): string {
   const now = new Date();
@@ -32,6 +40,13 @@ function getOffsetDateString(daysOffset: number): string {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+const hourlyStartTimes = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, '0')}:00`);
+const formatHourlySlotRange = (startTime: string) =>
+  formatTimeRange12Hour(
+    startTime,
+    minutesToTime(timeToMinutes(startTime) + BLOCK_DURATION_MINUTES)
+  );
 
 export const AdminSlotsPage: React.FC = () => {
   const { store } = useAppContext();
@@ -92,16 +107,17 @@ export const AdminSlotsPage: React.FC = () => {
     }
     extendStationSchedule(stationId, date, extOpen, extClose);
     showNotice(
-      `Updated ${activeStation.shortName} hours for ${formatReadableDate(date)} (${formatTime12Hour(
-        extOpen
-      )} – ${formatTime12Hour(extClose)}).`
+      `Updated ${activeStation.shortName} hours for ${formatReadableDate(date)} (${formatTimeRange12Hour(
+        extOpen,
+        extClose
+      )}).`
     );
   };
 
   return (
     <AdminLayout
       title="Time Slot Management"
-      subtitle="Control 30-minute availability, disable maintenance slots, extend daily hours, or release no-shows"
+      subtitle="Control hourly availability, disable maintenance slots, extend daily hours, or release no-shows"
     >
       <div className="space-y-6">
         <StatusBanner notice={notice} onDismiss={() => setNotice(null)} />
@@ -171,12 +187,12 @@ export const AdminSlotsPage: React.FC = () => {
           {/* Schedule Tools: Add Extra Slot + Extend Hours */}
           <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-4 lg:grid-cols-12">
             <div className="lg:col-span-5 flex flex-wrap items-end gap-2">
-              <div className="flex-1 min-w-[150px] space-y-1">
+              <div className="flex-1 min-w-[190px] space-y-1">
                 <label
                   htmlFor="custom-slot-time"
                   className="block text-xs font-semibold text-[#cbbcd9]"
                 >
-                  Add Extra 30-Min Slot
+                  Add Extra 1-Hour Slot
                 </label>
                 <select
                   id="custom-slot-time"
@@ -184,9 +200,9 @@ export const AdminSlotsPage: React.FC = () => {
                   onChange={(e) => setCustomStart(e.target.value)}
                   className="input-vice w-full rounded-md px-3 py-2 text-xs font-mono-tabular"
                 >
-                  {['08:00', '08:30', '22:00', '22:30', '23:00', '23:30'].map((t) => (
+                  {hourlyStartTimes.map((t) => (
                     <option key={t} value={t}>
-                      {formatTime12Hour(t)}
+                      {formatHourlySlotRange(t)}
                     </option>
                   ))}
                 </select>
@@ -196,7 +212,7 @@ export const AdminSlotsPage: React.FC = () => {
                 onClick={() => {
                   addCustomSlot(stationId, date, customStart);
                   showNotice(
-                    `Added ${formatTime12Hour(customStart)} slot to ${activeStation.shortName} and synced to Customer Website.`
+                    `Added ${formatHourlySlotRange(customStart)} slot to ${activeStation.shortName} and synced to Customer Website.`
                   );
                 }}
                 className="btn-vice-primary inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-bold whitespace-nowrap"
@@ -215,7 +231,7 @@ export const AdminSlotsPage: React.FC = () => {
                 <input
                   type="time"
                   aria-label="Extended open time"
-                  step={1800}
+                  step={3600}
                   value={extOpen}
                   onChange={(e) => {
                     setExtOpen(e.target.value);
@@ -229,7 +245,7 @@ export const AdminSlotsPage: React.FC = () => {
                 <input
                   type="time"
                   aria-label="Extended close time"
-                  step={1800}
+                  step={3600}
                   value={extClose}
                   onChange={(e) => {
                     setExtClose(e.target.value);
@@ -309,8 +325,8 @@ export const AdminSlotsPage: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono-tabular text-sm font-bold text-white">
-                        {formatTime12Hour(slot.startTime)} – {formatTime12Hour(slot.endTime)}
+                      <span className="whitespace-nowrap font-mono-tabular text-sm font-bold text-white">
+                        {formatTimeRange12Hour(slot.startTime, slot.endTime)}
                       </span>
                       <span
                         className={`text-xs font-bold capitalize ${
@@ -362,7 +378,7 @@ export const AdminSlotsPage: React.FC = () => {
                         onClick={() => {
                           setSlotDisabled(stationId, date, slot.startTime, false);
                           showNotice(
-                            `Re-enabled ${formatTime12Hour(slot.startTime)} on the Customer Website.`
+                            `Re-enabled ${formatTimeRange12Hour(slot.startTime, slot.endTime)} on the Customer Website.`
                           );
                         }}
                         className="btn-vice-success inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold"
@@ -377,7 +393,7 @@ export const AdminSlotsPage: React.FC = () => {
                           onClick={() => {
                             setSlotDisabled(stationId, date, slot.startTime, true);
                             showNotice(
-                              `Disabled ${formatTime12Hour(slot.startTime)} on the Customer Website.`
+                              `Disabled ${formatTimeRange12Hour(slot.startTime, slot.endTime)} on the Customer Website.`
                             );
                           }}
                           className="btn-vice-warning inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold"
@@ -388,7 +404,7 @@ export const AdminSlotsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRemoveTarget(slot)}
-                          aria-label={`Remove slot ${formatTime12Hour(slot.startTime)}`}
+                          aria-label={`Remove slot ${formatTimeRange12Hour(slot.startTime, slot.endTime)}`}
                           title="Remove this time slot from schedule"
                           className="btn-vice-danger inline-flex items-center justify-center rounded-md p-1.5"
                         >
@@ -410,8 +426,9 @@ export const AdminSlotsPage: React.FC = () => {
         title="Release Booked Slot?"
         description={
           releaseTarget
-            ? `Release booking ${releaseTarget.bookingId} (${releaseTarget.customerName}) for ${formatTime12Hour(
-                releaseTarget.startTime
+            ? `Release booking ${releaseTarget.bookingId} (${releaseTarget.customerName}) for ${formatTimeRange12Hour(
+                releaseTarget.startTime,
+                releaseTarget.endTime
               )}?`
             : ''
         }
@@ -437,19 +454,25 @@ export const AdminSlotsPage: React.FC = () => {
         title="Remove Time Slot?"
         description={
           removeTarget
-            ? `Remove the ${formatTime12Hour(removeTarget.startTime)} – ${formatTime12Hour(
+            ? `Remove the ${formatTimeRange12Hour(
+                removeTarget.startTime,
                 removeTarget.endTime
               )} slot from ${activeStation.shortName} on ${formatReadableDate(date)}?`
             : ''
         }
-        detail="You can add it back anytime using 'Add Extra 30-Min Slot' or 'Apply Schedule'."
+        detail="You can add it back anytime using 'Add Extra 1-Hour Slot' or 'Apply Schedule'."
         confirmLabel="Yes, Remove Slot"
         cancelLabel="Cancel"
         tone="danger"
         onConfirm={() => {
           if (removeTarget) {
             removeUnbookedSlot(stationId, date, removeTarget.startTime);
-            showNotice(`Removed unbooked slot ${formatTime12Hour(removeTarget.startTime)}.`);
+            showNotice(
+              `Removed unbooked slot ${formatTimeRange12Hour(
+                removeTarget.startTime,
+                removeTarget.endTime
+              )}.`
+            );
           }
           setRemoveTarget(null);
         }}

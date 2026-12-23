@@ -1,5 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useMediaQuery } from './hooks';
 
 const CAR_DURATION = 1.05;
 const CAR_DELAY = 0.12;
@@ -73,75 +74,84 @@ interface RaceTransitionProps {
 }
 
 export const RaceTransition: React.FC<RaceTransitionProps> = ({ playing }) => (
-  <AnimatePresence>
-    {playing && (
-      <motion.div
-        key="race"
-        className="pointer-events-none fixed inset-0 z-[120] overflow-hidden"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.22 }}
-        aria-hidden="true"
-      >
-        <div className="mm-cinema-overlay absolute inset-0" />
-        <div
-          className="absolute inset-0"
-          style={{ background: 'radial-gradient(70% 45% at 50% 66%, rgba(59,107,255,0.22), transparent 70%)' }}
-        />
-
-        {/* distant light streaks for speed */}
-        {[28, 36, 44].map((top, i) => (
-          <motion.span
-            key={top}
-            className="absolute h-px w-[40vw] bg-gradient-to-r from-transparent via-white/40 to-transparent"
-            style={{ top: `${top}%` }}
-            initial={{ x: '120vw' }}
-            animate={{ x: '-60vw' }}
-            transition={{ duration: 0.55, delay: 0.1 + i * 0.12, ease: 'linear' }}
-          />
-        ))}
-
-        {/* road */}
-        <div className="mm-road absolute inset-x-0 bottom-0 h-[38dvh]">
-          <div className="mm-lane absolute inset-x-0 top-[44%]" />
-        </div>
-
-        {/* tyre smoke left in the car's wake */}
-        {SMOKE_X.map((x, i) => (
-          <motion.span
-            key={x}
-            className="absolute rounded-full"
-            style={{
-              left: `${x}%`,
-              bottom: '36dvh',
-              width: 110 + (i % 3) * 30,
-              height: 110 + (i % 3) * 30,
-              background: 'radial-gradient(circle, rgba(235,238,245,0.6), transparent 65%)',
-              filter: 'blur(6px)',
-            }}
-            initial={{ opacity: 0, scale: 0.4, x: 0 }}
-            animate={{ opacity: [0, 0.7, 0], scale: [0.4, 1.8, 2.8], x: [0, -30, -80] }}
-            transition={{ duration: 0.9, delay: smokeDelay(x), ease: 'easeOut' }}
-          />
-        ))}
-
-        {/* car with motion blur streak */}
-        <motion.div
-          className="absolute bottom-[31dvh] w-[min(72vw,560px)]"
-          initial={{ x: '-30vw' }}
-          animate={{ x: '125vw' }}
-          transition={{ duration: CAR_DURATION, delay: CAR_DELAY, ease: 'linear' }}
-        >
-          <div
-            className="absolute right-full top-[45%] h-[28%] w-[70%] -translate-y-1/2"
-            style={{ background: 'linear-gradient(to left, rgba(120,160,255,0.45), transparent)', filter: 'blur(8px)' }}
-          />
-          <div style={{ transform: 'skewX(-8deg)' }}>
-            <RacingCar />
-          </div>
-        </motion.div>
-      </motion.div>
-    )}
-  </AnimatePresence>
+  <TransitionContent playing={playing} />
 );
+
+const TransitionContent: React.FC<RaceTransitionProps> = ({ playing }) => {
+  const isMobile = useMediaQuery('(max-width: 767px)');
+  const smoke = isMobile ? SMOKE_X.filter((_, index) => index % 3 === 0) : SMOKE_X;
+
+  return (
+    <AnimatePresence>
+      {playing && (
+        <motion.div
+          key="race"
+          className="pointer-events-none fixed inset-0 z-[120] overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          aria-hidden="true"
+        >
+          <div className="mm-cinema-overlay absolute inset-0" />
+          <div
+            className="absolute inset-0"
+            style={{ background: 'radial-gradient(70% 45% at 50% 66%, rgba(59,107,255,0.22), transparent 70%)' }}
+          />
+
+          {/* distant light streaks for speed */}
+          {[28, 36, 44].map((top, i) => (
+            <motion.span
+              key={top}
+              className="absolute h-px w-[40vw] bg-gradient-to-r from-transparent via-white/40 to-transparent"
+              style={{ top: `${top}%` }}
+              initial={{ x: '120vw' }}
+              animate={{ x: '-60vw' }}
+              transition={{ duration: 0.55, delay: 0.1 + i * 0.12, ease: 'linear' }}
+            />
+          ))}
+
+          {/* road */}
+          <div className="mm-road absolute inset-x-0 bottom-0 h-[38dvh]">
+            <div className="mm-lane mm-race-lane absolute inset-x-0 top-[44%]" />
+          </div>
+
+          {/* tyre smoke left in the car's wake */}
+          {smoke.map((x, i) => (
+            <motion.span
+              key={x}
+              className="mm-race-smoke absolute rounded-full"
+              style={{
+                left: `${x}%`,
+                bottom: '36dvh',
+                width: 110 + (i % 3) * 30,
+                height: 110 + (i % 3) * 30,
+                background: 'radial-gradient(circle, rgba(235,238,245,0.6), transparent 65%)',
+                filter: 'blur(6px)',
+              }}
+              initial={{ opacity: 0, scale: 0.4, x: 0 }}
+              animate={{ opacity: [0, 0.7, 0], scale: [0.4, 1.8, 2.8], x: [0, -30, -80] }}
+              transition={{ duration: 0.9, delay: smokeDelay(x), ease: 'easeOut' }}
+            />
+          ))}
+
+          {/* car with motion blur streak */}
+          <motion.div
+            className="absolute bottom-[31dvh] w-[min(72vw,560px)]"
+            initial={{ x: '-30vw' }}
+            animate={{ x: '125vw' }}
+            transition={{ duration: CAR_DURATION, delay: CAR_DELAY, ease: 'linear' }}
+          >
+            <div
+              className="mm-race-motion-blur absolute right-full top-[45%] h-[28%] w-[70%] -translate-y-1/2"
+              style={{ background: 'linear-gradient(to left, rgba(120,160,255,0.45), transparent)', filter: 'blur(8px)' }}
+            />
+            <div style={{ transform: 'skewX(-8deg)' }}>
+              <RacingCar />
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};

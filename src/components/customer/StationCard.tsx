@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Game, Poster, Station } from '../../types/models';
 import { StationIcon } from '../common/StationIcon';
 import { PosterVisual } from '../common/PosterVisual';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 
 interface StationCardProps {
   station: Station;
@@ -83,7 +83,7 @@ export const StationCard: React.FC<StationCardProps> = ({
           )}
           {enabledGames.length === 1 && (
             <span className="font-mono-tabular text-xs font-semibold text-pink-300">
-              {formatCurrency(enabledGames[0].pricePer30Min, currencySymbol)}/30m
+              {formatCurrency(getGamePricePerHour(enabledGames[0]), currencySymbol)}/1h
             </span>
           )}
         </div>
@@ -209,9 +209,9 @@ export const StationCard: React.FC<StationCardProps> = ({
                   onClick={() => onSelectGame(station.id, game.id)}
                   className="group relative flex flex-col overflow-hidden rounded-lg border border-white/15 bg-[#0c0517] text-left hover:border-pink-400 focus-visible:border-pink-400"
                   aria-label={`Book ${game.name} on ${station.shortName} at ${formatCurrency(
-                    game.pricePer30Min,
+                    getGamePricePerHour(game),
                     currencySymbol
-                  )} per 30 minutes`}
+                  )} per hour`}
                 >
                   <div
                     className={`w-full overflow-hidden ${
@@ -221,7 +221,7 @@ export const StationCard: React.FC<StationCardProps> = ({
                     <PosterVisual
                       imagePath={singlePoster?.imagePath || ''}
                       title={game.name}
-                      subtitle={`${formatCurrency(game.pricePer30Min, currencySymbol)}/30m`}
+                      subtitle={`${formatCurrency(getGamePricePerHour(game), currencySymbol)}/1h`}
                       alt={`${game.name} poster`}
                       showTitleOverlay={Boolean(singlePoster?.imagePath && !singlePoster.imagePath.startsWith('svg:'))}
                       compact

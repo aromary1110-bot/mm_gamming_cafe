@@ -26,7 +26,10 @@ export const HomePage: React.FC = () => {
     return () => window.clearTimeout(t);
   }, []);
 
-  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const scrollTo = (id: string) => {
+    const behavior = window.matchMedia('(max-width: 767px)').matches ? 'auto' : 'smooth';
+    document.getElementById(id)?.scrollIntoView({ behavior, block: 'start' });
+  };
 
   const exploreStation = (id: StationId) => {
     setFilter(id);
@@ -40,15 +43,15 @@ export const HomePage: React.FC = () => {
   return (
     <CustomerLayout>
       <section id="home" className="mm-cinematic relative flex min-h-svh items-end overflow-hidden bg-[var(--mm-cinema-bg)]">
-        <div className="absolute inset-0">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {heroHasVideo ? (
-            <LazyVideo eager src="/media/games/gta-6.mp4" poster="/media/games/gta-6.jpg" className="h-full w-full object-cover" />
+            <LazyVideo eager src="/media/games/gta-6.mp4" poster="/media/games/gta-6.jpg" className="pointer-events-none h-full w-full object-cover" />
           ) : (
-            <img src="/media/games/gta-6.jpg" alt="" className="h-full w-full object-cover" />
+            <img src="/media/games/gta-6.jpg" alt="" className="pointer-events-none h-full w-full object-cover" />
           )}
         </div>
-        <div className="mm-hero-shade-left absolute inset-0" />
-        <div className="mm-hero-shade-bottom absolute inset-0" />
+        <div aria-hidden="true" className="mm-hero-shade-left pointer-events-none absolute inset-0" />
+        <div aria-hidden="true" className="mm-hero-shade-bottom pointer-events-none absolute inset-0" />
 
         <div className="relative mx-auto w-full max-w-[1360px] px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-40 sm:px-6 lg:px-8 lg:pb-24">
           <h1 className="mm-display text-[clamp(2.6rem,10vw,9.5rem)]">

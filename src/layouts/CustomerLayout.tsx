@@ -32,10 +32,21 @@ export const CustomerLayout: React.FC<CustomerLayoutProps> = ({ children }) => {
   const [activeSection, setActiveSection] = useState('home');
 
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 40);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const nextScrolled = window.scrollY > 40;
+        setScrolled((current) => (current === nextScrolled ? current : nextScrolled));
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   // Active nav indicator follows the section in the middle of the viewport.
@@ -59,7 +70,8 @@ export const CustomerLayout: React.FC<CustomerLayoutProps> = ({ children }) => {
     (id: string) => {
       setMenuOpen(false);
       if (isHome) {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const behavior = window.matchMedia('(max-width: 767px)').matches ? 'auto' : 'smooth';
+        document.getElementById(id)?.scrollIntoView({ behavior, block: 'start' });
         window.history.replaceState({}, '', `/#${id}`);
       } else {
         navigate(`/#${id}`);
@@ -169,7 +181,7 @@ export const CustomerLayout: React.FC<CustomerLayoutProps> = ({ children }) => {
           <div className="md:col-span-5">
             <BrandLogo businessName={settings.businessName} />
             <p className="mm-muted mt-5 max-w-sm text-base leading-relaxed">
-              Book 30-minute sessions on four dedicated gaming stations and get a Booking ID instantly.
+              Book one-hour sessions on four dedicated gaming stations and get a Booking ID instantly.
             </p>
           </div>
 

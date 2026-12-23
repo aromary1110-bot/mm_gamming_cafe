@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Gamepad2 } from 'lucide-react';
 import { Game, Poster, PosterFocalStyle, Station } from '../../types/models';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 
 interface StationGamesCarouselProps {
   station: Station;
@@ -357,9 +357,9 @@ export const StationGamesCarousel: React.FC<StationGamesCarouselProps> = ({
           type="button"
           onClick={() => onSelectGame(station.id, active.game.id)}
           aria-label={`Book ${active.game.name} on ${station.shortName} (${formatCurrency(
-            active.game.pricePer30Min,
+            getGamePricePerHour(active.game),
             currencySymbol
-          )} per 30 min)`}
+          )} per hour)`}
           className="relative block h-full w-full text-left focus-visible:outline-none"
         >
           {gameSlides.map((slide, idx) => {
@@ -505,10 +505,10 @@ export const StationGamesCarousel: React.FC<StationGamesCarouselProps> = ({
 
             <div className="shrink-0 text-right">
               <span className="block font-mono-tabular text-base sm:text-lg font-bold text-[#ff85b3] leading-none">
-                {formatCurrency(active.game.pricePer30Min, currencySymbol)}
+                {formatCurrency(getGamePricePerHour(active.game), currencySymbol)}
               </span>
               <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-[#cbbcd9]">
-                per 30 min
+                per 1 hr
               </span>
             </div>
           </div>

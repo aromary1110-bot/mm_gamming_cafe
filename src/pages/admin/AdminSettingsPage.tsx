@@ -7,6 +7,7 @@ import { StatusBanner, StatusNotice } from '../../components/admin/StatusBanner'
 import { updateSettings } from '../../services/catalogService';
 import { resetStoreToSeed } from '../../services/storageService';
 import { changeAdminPassword } from '../../services/adminAuthService';
+import { getDefaultPricePerHour } from '../../utils/priceCalculator';
 
 interface SettingsErrors {
   businessName?: string;
@@ -22,7 +23,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [supportContact, setSupportContact] = useState(store.settings.supportContact);
   const [shopAddress, setShopAddress] = useState(store.settings.shopAddress);
   const [currencySymbol, setCurrencySymbol] = useState(store.settings.currencySymbol);
-  const [defaultPrice, setDefaultPrice] = useState(String(store.settings.defaultPricePer30Min));
+  const [defaultPrice, setDefaultPrice] = useState(String(getDefaultPricePerHour(store.settings)));
   const [openTime, setOpenTime] = useState(store.settings.operatingOpenTime);
   const [closeTime, setCloseTime] = useState(store.settings.operatingCloseTime);
   const [open24Hours, setOpen24Hours] = useState(store.settings.open24Hours);
@@ -47,7 +48,7 @@ export const AdminSettingsPage: React.FC = () => {
     setSupportContact(store.settings.supportContact);
     setShopAddress(store.settings.shopAddress);
     setCurrencySymbol(store.settings.currencySymbol);
-    setDefaultPrice(String(store.settings.defaultPricePer30Min));
+    setDefaultPrice(String(getDefaultPricePerHour(store.settings)));
     setOpenTime(store.settings.operatingOpenTime);
     setCloseTime(store.settings.operatingCloseTime);
     setOpen24Hours(store.settings.open24Hours);
@@ -63,7 +64,7 @@ export const AdminSettingsPage: React.FC = () => {
       supportContact !== store.settings.supportContact ||
       shopAddress !== store.settings.shopAddress ||
       currencySymbol !== store.settings.currencySymbol ||
-      defaultPrice !== String(store.settings.defaultPricePer30Min) ||
+      defaultPrice !== String(getDefaultPricePerHour(store.settings)) ||
       openTime !== store.settings.operatingOpenTime ||
       closeTime !== store.settings.operatingCloseTime ||
       open24Hours !== store.settings.open24Hours ||
@@ -98,7 +99,7 @@ export const AdminSettingsPage: React.FC = () => {
     setSupportContact(store.settings.supportContact);
     setShopAddress(store.settings.shopAddress);
     setCurrencySymbol(store.settings.currencySymbol);
-    setDefaultPrice(String(store.settings.defaultPricePer30Min));
+    setDefaultPrice(String(getDefaultPricePerHour(store.settings)));
     setOpenTime(store.settings.operatingOpenTime);
     setCloseTime(store.settings.operatingCloseTime);
     setOpen24Hours(store.settings.open24Hours);
@@ -121,7 +122,7 @@ export const AdminSettingsPage: React.FC = () => {
     }
     const parsedPrice = Number(defaultPrice);
     if (!defaultPrice.trim() || Number.isNaN(parsedPrice) || parsedPrice < 10) {
-      nextErrors.defaultPrice = 'Default 30-min price must be at least 10.';
+      nextErrors.defaultPrice = 'Default hourly price must be at least 10.';
     }
     if (!open24Hours && (!openTime || !closeTime || closeTime <= openTime)) {
       nextErrors.hours = 'Daily close time must be later than daily open time.';
@@ -138,7 +139,8 @@ export const AdminSettingsPage: React.FC = () => {
       supportContact: supportContact.trim(),
       shopAddress: shopAddress.trim(),
       currencySymbol: currencySymbol.trim(),
-      defaultPricePer30Min: parsedPrice,
+      defaultPricePer30Min: parsedPrice / 2,
+      defaultPricePerHour: parsedPrice,
       operatingOpenTime: openTime,
       operatingCloseTime: closeTime,
       open24Hours,
@@ -280,14 +282,14 @@ export const AdminSettingsPage: React.FC = () => {
               2. Pricing &amp; Operating Hours
             </h2>
             <p className="text-xs text-[#a996be] mt-0.5">
-              Sets currency format, default 30-minute rate for newly added games, and daily schedule bounds.
+              Sets currency format, the default hourly rate for new games, and daily schedule bounds.
             </p>
           </div>
 
           <label className="flex cursor-pointer items-center justify-between rounded-md border border-white/10 px-3 py-2.5">
             <span>
               <span className="block text-xs font-semibold text-[#d9cce8]">Open 24 hours</span>
-              <span className="text-xs text-[#a996be]">Generate all 48 half-hour slots each day.</span>
+              <span className="text-xs text-[#a996be]">Generate all 24 hourly slots each day.</span>
             </span>
             <input
               type="checkbox"
@@ -331,7 +333,7 @@ export const AdminSettingsPage: React.FC = () => {
                 htmlFor="set-default-price"
                 className="block text-xs font-semibold text-[#d9cce8] mb-1.5"
               >
-                Default Price per 30 Min ({currencySymbol || '₹'}) *
+                Default Price per Hour ({currencySymbol || '₹'}) *
               </label>
               <input
                 id="set-default-price"
@@ -364,7 +366,7 @@ export const AdminSettingsPage: React.FC = () => {
               <input
                 id="set-open"
                 type="time"
-                step={1800}
+                step={3600}
                 value={openTime}
                 onChange={(e) => {
                   setOpenTime(e.target.value);
@@ -386,7 +388,7 @@ export const AdminSettingsPage: React.FC = () => {
               <input
                 id="set-close"
                 type="time"
-                step={1800}
+                step={3600}
                 value={closeTime}
                 onChange={(e) => {
                   setCloseTime(e.target.value);

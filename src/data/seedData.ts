@@ -16,7 +16,7 @@ export const ASSET_PATHS = {
   adminSidebarArt: '/src/assets/images/admin_sidebar_art_1796791221257.jpg',
 } as const;
 
-export const STORE_VERSION = 5;
+export const STORE_VERSION = 6;
 
 export function createSeedData(referenceDate: Date = new Date()): GameCentreStore {
   const today = getTodayDateString(referenceDate);
@@ -76,6 +76,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         highlights: [],
         displayOrder: 1,
         pricePer30Min: 150,
+        pricePerHour: 300,
         accentColor: '#ec248f',
       },
       // Screen 2 – PS4 (4 games sharing one PS4 screen)
@@ -87,6 +88,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#22c55e',
       },
       {
@@ -97,6 +99,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#ef4444',
       },
       {
@@ -107,6 +110,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#3b82f6',
       },
       {
@@ -117,6 +121,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#f59e0b',
       },
       // Screen 3 – System (3 games sharing one System screen)
@@ -128,6 +133,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 120,
+        pricePerHour: 240,
         accentColor: '#f43f5e',
       },
       {
@@ -138,6 +144,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#0ea5e9',
       },
       {
@@ -148,6 +155,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         enabled: true,
         comingSoon: false,
         pricePer30Min: 120,
+        pricePerHour: 240,
         accentColor: '#e11d48',
       },
       // Screen 4 – JCB Sand
@@ -160,6 +168,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         comingSoon: true,
         status: 'Coming soon',
         pricePer30Min: 100,
+        pricePerHour: 200,
         accentColor: '#f59e0b',
       },
     ],
@@ -468,7 +477,8 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
       shopAddress: '[Add Gaming Cafe Address in Settings]',
       currencySymbol: '₹',
       defaultPricePer30Min: 150,
-      minBookingDurationMinutes: 30,
+      defaultPricePerHour: 300,
+      minBookingDurationMinutes: 60,
       operatingOpenTime: '09:00',
       operatingCloseTime: '22:00',
       open24Hours: true,

@@ -3,7 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { useAppContext } from '../../context/StoreContext';
 import { Game, StationId } from '../../types/models';
 import { getGameMedia, getPosterUrl } from '../../data/gameMedia';
-import { formatCurrency } from '../../utils/priceCalculator';
+import { formatCurrency, getGamePricePerHour } from '../../utils/priceCalculator';
 import { LazyVideo } from './LazyVideo';
 import { GameAtmosphere } from './GameAtmosphere';
 import { GameShowcase } from './GameShowcase';
@@ -21,6 +21,7 @@ interface GameExplorerProps {
 export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChange, onBookGame }) => {
   const { store } = useAppContext();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [mobileActiveId, setMobileActiveId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
               Nine games, each with its own atmosphere. Select one to see what you will play and book it.
             </p>
           </div>
-          <div role="tablist" aria-label="Filter games by station" className="flex max-w-full gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+          <div role="tablist" aria-label="Filter games by station" className="mm-game-filters">
             {filters.map((f) => (
               <button
                 key={f.id}
@@ -82,13 +83,17 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                 role="tab"
                 aria-selected={filter === f.id}
                 onClick={() => onFilterChange(f.id)}
-                className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-                  filter === f.id
-                    ? 'border-[var(--mm-accent)] bg-[var(--mm-accent)] text-white'
-                    : 'border-[var(--mm-line)] bg-[var(--mm-surface)] text-[var(--mm-text-dim)] hover:border-[var(--mm-accent)] hover:text-[var(--mm-text)]'
-                }`}
+                className={`mm-game-filter ${filter === f.id ? 'is-selected' : ''}`}
               >
-                {f.label}
+                <img
+                  aria-hidden="true"
+                  src={`/images/${f.id === 'all' ? 'all-games' : f.id === 'system' ? 'pc' : f.id === 'jcb-sand' ? 'jcb' : f.id}.png`}
+                  alt=""
+                  className="mm-game-filter__image"
+                />
+                <span className={`mm-game-filter__label mm-game-filter__label--${f.id}`}>
+                  {f.label}
+                </span>
               </button>
             ))}
           </div>
@@ -132,7 +137,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                       <LazyVideo src={game.videoPath || media.video} poster={poster} active={active} className="pointer-events-none h-full w-full object-cover" />
                     </div>
                   )}
-                  {media && active && <GameAtmosphere scene={media.scene} density={isDesktop ? 1 : 0.55} />}
+                  {media && active && <GameAtmosphere scene={media.scene} density={isMobile ? 0.3 : isDesktop ? 1 : 0.55} />}
                   <div aria-hidden="true" className="mm-image-card__scrim pointer-events-none absolute inset-0 z-[3]" />
 
                   {/* collapsed (desktop, inactive) label */}
@@ -169,7 +174,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                       <span className="font-semibold">
                         {isGameComingSoon(game)
                           ? 'Coming soon'
-                          : <>{formatCurrency(game.pricePer30Min, store.settings.currencySymbol)}<span className="font-normal text-white/75"> / 30 min</span></>}
+                          : <>{formatCurrency(getGamePricePerHour(game), store.settings.currencySymbol)}<span className="font-normal text-white/75"> / 1 hr</span></>}
                       </span>
                       <span className="text-white/80 underline-offset-4 group-hover:underline">View showcase</span>
                     </div>
