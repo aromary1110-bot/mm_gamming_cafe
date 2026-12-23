@@ -156,8 +156,6 @@ export const ConfirmationPage: React.FC<ConfirmationPageProps> = ({ bookingId })
                     <dd className="font-mono tabular-nums">{formatTime12Hour(s.endTime)}</dd>
                   </div>
                   <div>
-                    <dt className="mm-subtle text-sm">Duration</dt>
-                    <dd>{s.durationMinutes} min</dd>
                   </div>
                 </dl>
                 {booking.status === 'Confirmed' && !s.released && (

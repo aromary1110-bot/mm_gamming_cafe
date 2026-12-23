@@ -28,6 +28,7 @@ import {
 import { processUploadedPosterFile } from '../../services/posterUploadService';
 import { ASSET_PATHS } from '../../data/seedData';
 import { formatCurrency } from '../../utils/priceCalculator';
+import { isGameComingSoon } from '../../utils/gameStatus';
 
 interface FieldErrors {
   name?: string;
@@ -41,7 +42,7 @@ export const AdminGamesPage: React.FC = () => {
 
   // Filter & Search state
   const [stationFilter, setStationFilter] = useState<'all' | StationId>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'coming' | 'hidden'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [notice, setNotice] = useState<StatusNotice | null>(null);
 
@@ -52,6 +53,10 @@ export const AdminGamesPage: React.FC = () => {
   const [newDesc, setNewDesc] = useState('');
   const [newPrice, setNewPrice] = useState(String(store.settings.defaultPricePer30Min));
   const [newEnabled, setNewEnabled] = useState(true);
+  const [newStatus, setNewStatus] = useState<'Available' | 'Coming soon' | 'Hidden'>('Available');
+  const [newVideoPath, setNewVideoPath] = useState('');
+  const [newHighlights, setNewHighlights] = useState('');
+  const [newDisplayOrder, setNewDisplayOrder] = useState('0');
   const [newPosterPath, setNewPosterPath] = useState<string>(ASSET_PATHS.posterRacingForza);
   const [newPosterLabel, setNewPosterLabel] = useState<string>('Forza Horizon — Coastal Supercar');
   const [uploadingAddPoster, setUploadingAddPoster] = useState(false);
@@ -62,6 +67,10 @@ export const AdminGamesPage: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editPrice, setEditPrice] = useState('');
+  const [editStatus, setEditStatus] = useState<'Available' | 'Coming soon' | 'Hidden'>('Available');
+  const [editVideoPath, setEditVideoPath] = useState('');
+  const [editHighlights, setEditHighlights] = useState('');
+  const [editDisplayOrder, setEditDisplayOrder] = useState('0');
   const [editErrors, setEditErrors] = useState<FieldErrors>({});
 
   // Delete Confirmation Dialog state
@@ -80,9 +89,11 @@ export const AdminGamesPage: React.FC = () => {
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return store.games.filter((g) => {
+      if (g.archived) return false;
       if (stationFilter !== 'all' && g.stationId !== stationFilter) return false;
-      if (statusFilter === 'enabled' && !g.enabled) return false;
-      if (statusFilter === 'disabled' && g.enabled) return false;
+      if (statusFilter === 'available' && (g.status !== 'Available' || isGameComingSoon(g) || !g.enabled)) return false;
+      if (statusFilter === 'coming' && !isGameComingSoon(g)) return false;
+      if (statusFilter === 'hidden' && g.status !== 'Hidden') return false;
       if (!q) return true;
       return g.name.toLowerCase().includes(q) || g.description.toLowerCase().includes(q);
     });
@@ -93,6 +104,10 @@ export const AdminGamesPage: React.FC = () => {
     setNewDesc('');
     setNewPrice(String(store.settings.defaultPricePer30Min));
     setNewEnabled(true);
+    setNewStatus('Available');
+    setNewVideoPath('');
+    setNewHighlights('');
+    setNewDisplayOrder('0');
     setNewPosterPath(ASSET_PATHS.posterRacingForza);
     setNewPosterLabel('Built-in preset');
     setAddErrors({});
@@ -140,6 +155,11 @@ export const AdminGamesPage: React.FC = () => {
       description: newDesc.trim() || `Play ${newName.trim()} on our dedicated gaming setup.`,
       pricePer30Min: numericPrice,
       enabled: newEnabled,
+      status: newStatus,
+      comingSoon: newStatus === 'Coming soon',
+      highlights: newHighlights.split(',').map((v) => v.trim()).filter(Boolean),
+      videoPath: newVideoPath.trim(),
+      displayOrder: Number(newDisplayOrder) || 0,
       posterImagePath: newPosterPath,
     });
     if (!res.ok) {
@@ -157,6 +177,14 @@ export const AdminGamesPage: React.FC = () => {
     setEditName(game.name);
     setEditDesc(game.description);
     setEditPrice(String(game.pricePer30Min));
+    setEditStatus(
+      isGameComingSoon(game)
+        ? 'Coming soon'
+        : game.status || (game.enabled ? 'Available' : 'Hidden')
+    );
+    setEditVideoPath(game.videoPath || '');
+    setEditHighlights((game.highlights || []).join(', '));
+    setEditDisplayOrder(String(game.displayOrder || 0));
     setEditErrors({});
   };
 
@@ -181,6 +209,12 @@ export const AdminGamesPage: React.FC = () => {
       name: editName,
       description: editDesc,
       pricePer30Min: numericPrice,
+      status: editStatus,
+      enabled: editStatus !== 'Hidden',
+      comingSoon: editStatus === 'Coming soon',
+      videoPath: editVideoPath.trim(),
+      highlights: editHighlights.split(',').map((v) => v.trim()).filter(Boolean),
+      displayOrder: Number(editDisplayOrder) || 0,
     });
     if (!res.ok) {
       setEditErrors({ general: res.error });
@@ -198,8 +232,11 @@ export const AdminGamesPage: React.FC = () => {
     if (!res.ok) {
       showNotice(res.error, 'error');
     } else {
+      const hasBookings = store.bookings.some((b) => b.sessions.some((s) => s.gameId === gameToDelete.id));
       showNotice(
-        `Deleted "${gameToDelete.name}" from the live catalogue. Past customer bookings remain preserved.`
+        hasBookings
+          ? `Archived "${gameToDelete.name}" because it has booking history. It is hidden from customers and the admin list.`
+          : `Deleted "${gameToDelete.name}" from the live catalogue.`
       );
       if (posterGameId === gameToDelete.id) setPosterGameId(null);
     }
@@ -259,16 +296,13 @@ export const AdminGamesPage: React.FC = () => {
               <select
                 aria-label="Filter by availability status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'enabled' | 'disabled')}
+                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'available' | 'coming' | 'hidden')}
                 className="input-vice flex-1 rounded-md px-3 py-2 text-sm"
               >
                 <option value="all">All Statuses ({store.games.length})</option>
-                <option value="enabled">
-                  Live on Website ({store.games.filter((g) => g.enabled).length})
-                </option>
-                <option value="disabled">
-                  Hidden / Disabled ({store.games.filter((g) => !g.enabled).length})
-                </option>
+                <option value="available">Available ({store.games.filter((g) => g.status === 'Available' && !isGameComingSoon(g) && g.enabled).length})</option>
+                <option value="coming">Coming soon ({store.games.filter(isGameComingSoon).length})</option>
+                <option value="hidden">Hidden ({store.games.filter((g) => g.status === 'Hidden').length})</option>
               </select>
             </div>
           </div>
@@ -325,7 +359,7 @@ export const AdminGamesPage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="admin-games-list grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredGames.map((game) => {
               const station = store.stations.find((s) => s.id === game.stationId)!;
               const gamePosters = store.posters
@@ -367,8 +401,13 @@ export const AdminGamesPage: React.FC = () => {
                     {/* Details */}
                     <div className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display text-xl font-bold text-white leading-tight truncate">
-                          {game.name}
+                        <h3 className="flex items-center gap-2 font-display text-xl font-bold text-white leading-tight truncate">
+                          <span className="truncate">{game.name}</span>
+                          {isGameComingSoon(game) && (
+                            <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-1 text-[11px] font-bold text-amber-200">
+                              Coming soon
+                            </span>
+                          )}
                         </h3>
                         <span className="font-mono-tabular text-sm font-bold text-pink-300 whitespace-nowrap shrink-0">
                           {formatCurrency(game.pricePer30Min, store.settings.currencySymbol)} / 30m
@@ -445,6 +484,31 @@ export const AdminGamesPage: React.FC = () => {
                           }`}
                         />
                       </button>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+                        <span>Coming soon</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isGameComingSoon(game)}
+                          aria-label={`Toggle coming-soon status for ${game.name}`}
+                          onClick={() => {
+                            const next = !isGameComingSoon(game);
+                            const res = updateGame(game.id, { comingSoon: next });
+                            if (!res.ok) {
+                              showNotice(res.error, 'error');
+                              return;
+                            }
+                            showNotice(`${game.name} ${next ? 'marked coming soon' : 'made available for booking'}.`);
+                          }}
+                          className={`relative inline-flex h-5 w-10 items-center rounded-full border transition-colors ${
+                            isGameComingSoon(game)
+                              ? 'border-amber-400/70 bg-amber-600'
+                              : 'border-white/20 bg-white/10'
+                          }`}
+                        >
+                          <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${isGameComingSoon(game) ? 'translate-x-5' : 'translate-x-1'}`} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -590,6 +654,24 @@ export const AdminGamesPage: React.FC = () => {
                     onChange={(e) => setNewDesc(e.target.value)}
                     className="input-vice w-full rounded-md px-3 py-2.5 text-sm"
                   />
+                </div>
+                <div>
+                  <label htmlFor="add-game-status" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Status</label>
+                  <select id="add-game-status" value={newStatus} onChange={(e) => setNewStatus(e.target.value as 'Available' | 'Coming soon' | 'Hidden')} className="input-vice w-full rounded-md px-3 py-2.5 text-sm">
+                    <option>Available</option><option>Coming soon</option><option>Hidden</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="add-game-order" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Display order</label>
+                  <input id="add-game-order" type="number" min={0} value={newDisplayOrder} onChange={(e) => setNewDisplayOrder(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="add-game-highlights" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Gameplay highlights (comma separated)</label>
+                  <input id="add-game-highlights" value={newHighlights} onChange={(e) => setNewHighlights(e.target.value)} placeholder="4K, Multiplayer, Wheel support" className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="add-game-video" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Optional video path or URL</label>
+                  <input id="add-game-video" value={newVideoPath} onChange={(e) => setNewVideoPath(e.target.value)} placeholder="/media/games/game.mp4 or https://..." className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
                 </div>
               </div>
 
@@ -804,6 +886,24 @@ export const AdminGamesPage: React.FC = () => {
                   onChange={(e) => setEditDesc(e.target.value)}
                   className="input-vice w-full rounded-md px-3 py-2.5 text-sm"
                 />
+              </div>
+              <div>
+                <label htmlFor="edit-game-status" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Status</label>
+                <select id="edit-game-status" value={editStatus} onChange={(e) => setEditStatus(e.target.value as 'Available' | 'Coming soon' | 'Hidden')} className="input-vice w-full rounded-md px-3 py-2.5 text-sm">
+                  <option>Available</option><option>Coming soon</option><option>Hidden</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="edit-game-order" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Display order</label>
+                <input id="edit-game-order" type="number" min={0} value={editDisplayOrder} onChange={(e) => setEditDisplayOrder(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="edit-game-highlights" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Gameplay highlights</label>
+                <input id="edit-game-highlights" value={editHighlights} onChange={(e) => setEditHighlights(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="edit-game-video" className="block text-xs font-semibold text-[#d9cce8] mb-1.5">Optional video path or URL</label>
+                <input id="edit-game-video" value={editVideoPath} onChange={(e) => setEditVideoPath(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
               </div>
             </div>
 

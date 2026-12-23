@@ -34,6 +34,11 @@ export const AboutSection: React.FC = () => {
             rig with wheel and pedals, and a JCB sand simulator, each on its own screen. Choose a game, pick 30-minute
             blocks, and get a Booking ID you can show at the counter.
           </p>
+          <p className="mt-3 text-sm font-semibold">
+            {store.settings.open24Hours
+              ? 'Open 24 hours'
+              : `Open ${store.settings.operatingOpenTime} – ${store.settings.operatingCloseTime}`}
+          </p>
           <ul className="mt-8 divide-y divide-[var(--mm-line)] border-y border-[var(--mm-line)]">
             {stations.map((s) => (
               <li key={s.id} className="flex items-baseline justify-between gap-6 py-3">

@@ -25,6 +25,12 @@ export interface Game {
   name: string;
   description: string;
   enabled: boolean;
+  status?: 'Available' | 'Coming soon' | 'Hidden';
+  comingSoon?: boolean;
+  archived?: boolean;
+  highlights?: string[];
+  videoPath?: string;
+  displayOrder?: number;
   pricePer30Min: number;
   accentColor: string;
 }
@@ -137,6 +143,7 @@ export interface AppSettings {
   minBookingDurationMinutes: number;
   operatingOpenTime: string; // HH:mm
   operatingCloseTime: string; // HH:mm
+  open24Hours: boolean;
   disclaimerText: string;
   notificationsEnabled: boolean;
   printerPreferences: PrinterPreferences;

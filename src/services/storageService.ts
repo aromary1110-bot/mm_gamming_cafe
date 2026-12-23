@@ -111,31 +111,82 @@ export function loadStore(): GameCentreStore {
       const seedStationMap = new Map(freshSeed.stations.map((s) => [s.id, s]));
       const upgradedStations = parsed.stations.map((st) => ({
         ...st,
-        posterRule: seedStationMap.get(st.id)?.posterRule ?? st.posterRule,
+        posterRule: st.posterRule ?? seedStationMap.get(st.id)?.posterRule,
       }));
-
-      const seedPostersByGame = new Map<string, typeof freshSeed.posters>();
-      for (const p of freshSeed.posters) {
-        const list = seedPostersByGame.get(p.gameId) || [];
-        list.push(p);
-        seedPostersByGame.set(p.gameId, list);
-      }
-
-      const preservedCustomPosters = parsed.posters.filter(
-        (p) =>
-          p.imagePath.startsWith('data:image/') ||
-          (!seedPostersByGame.has(p.gameId) && !p.imagePath.startsWith('svg:'))
-      );
-      const upgradedPosters = [...freshSeed.posters, ...preservedCustomPosters];
 
       const upgraded: GameCentreStore = {
         ...parsed,
         version: STORE_VERSION,
         stations: upgradedStations,
-        posters: upgradedPosters,
+        posters: Array.isArray(parsed.posters) ? parsed.posters : freshSeed.posters,
+        settings: {
+          ...freshSeed.settings,
+          ...parsed.settings,
+          open24Hours:
+            typeof parsed.settings?.open24Hours === 'boolean'
+              ? parsed.settings.open24Hours
+              : true,
+        },
+        games: parsed.games.map((game) => ({
+          ...game,
+          status: game.status || (game.enabled ? 'Available' : 'Hidden'),
+          comingSoon:
+            game.comingSoon === undefined
+              ? game.status === 'Coming soon' || game.id === 'jcb-sand-game'
+              : game.comingSoon,
+          archived: game.archived === true,
+          highlights: Array.isArray(game.highlights) ? game.highlights : [],
+          displayOrder: typeof game.displayOrder === 'number' ? game.displayOrder : 0,
+        })),
       };
       saveStore(upgraded, false);
       return upgraded;
+    }
+
+    const normalizedSettings = {
+      ...parsed.settings,
+      open24Hours:
+        typeof parsed.settings?.open24Hours === 'boolean'
+          ? parsed.settings.open24Hours
+          : true,
+    };
+    const normalizedGames = parsed.games.map((game) => {
+      const legacyStatus = game.status;
+      return {
+        ...game,
+        status:
+          legacyStatus === 'Available' || legacyStatus === 'Coming soon' || legacyStatus === 'Hidden'
+            ? legacyStatus
+            : game.enabled
+              ? 'Available'
+              : 'Hidden',
+        comingSoon:
+          game.comingSoon === undefined
+            ? legacyStatus === 'Coming soon' || game.id === 'jcb-sand-game'
+            : game.comingSoon,
+        archived: game.archived === true,
+        highlights: Array.isArray(game.highlights) ? game.highlights : [],
+        displayOrder:
+          typeof game.displayOrder === 'number' ? game.displayOrder : 0,
+      };
+    });
+    if (
+      parsed.settings?.open24Hours === undefined ||
+      parsed.games.some(
+        (g) =>
+          g.status === undefined ||
+          g.archived === undefined ||
+          g.comingSoon === undefined
+      )
+    ) {
+      const normalized = {
+        ...parsed,
+        version: STORE_VERSION,
+        settings: normalizedSettings,
+        games: normalizedGames,
+      } as GameCentreStore;
+      saveStore(normalized, false);
+      return normalized;
     }
 
     const isLegacyName =

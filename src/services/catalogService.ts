@@ -134,6 +134,11 @@ export function addGame(input: {
   description: string;
   pricePer30Min: number;
   enabled: boolean;
+  status?: 'Available' | 'Coming soon' | 'Hidden';
+  comingSoon?: boolean;
+  highlights?: string[];
+  videoPath?: string;
+  displayOrder?: number;
   posterImagePath?: string;
 }): SaveStoreResult {
   const cleanName = input.name.trim();
@@ -156,7 +161,13 @@ export function addGame(input: {
     name: cleanName,
     description: input.description.trim() || `Play ${cleanName} on our dedicated gaming setup.`,
     pricePer30Min: Math.round(numericPrice),
-    enabled: input.enabled,
+    enabled: input.status === 'Hidden' ? false : input.enabled,
+    status: input.status || (input.enabled ? 'Available' : 'Hidden'),
+    comingSoon: input.comingSoon ?? input.status === 'Coming soon',
+    archived: false,
+    highlights: input.highlights || [],
+    videoPath: input.videoPath?.trim() || '',
+    displayOrder: input.displayOrder || 0,
     accentColor: '#e1267f',
   };
 
@@ -181,7 +192,7 @@ export function addGame(input: {
 
 export function updateGame(
   gameId: string,
-  updates: Partial<Pick<Game, 'name' | 'description' | 'pricePer30Min' | 'enabled' | 'stationId'>>
+  updates: Partial<Pick<Game, 'name' | 'description' | 'pricePer30Min' | 'enabled' | 'stationId' | 'status' | 'comingSoon' | 'archived' | 'highlights' | 'videoPath' | 'displayOrder'>>
 ): SaveStoreResult {
   if (updates.name !== undefined && !updates.name.trim()) {
     return { ok: false, error: 'Game name cannot be empty.' };
@@ -209,6 +220,26 @@ export function updateGame(
             updates.pricePer30Min !== undefined
               ? Math.round(Number(updates.pricePer30Min))
               : g.pricePer30Min,
+          enabled:
+            updates.status !== undefined
+              ? updates.status !== 'Hidden'
+              : updates.enabled !== undefined
+                ? updates.enabled
+                : g.enabled,
+          status:
+            updates.status ??
+            (updates.comingSoon !== undefined && g.status !== 'Hidden'
+              ? updates.comingSoon
+                ? 'Coming soon'
+                : 'Available'
+              : g.status),
+          comingSoon:
+            updates.comingSoon ??
+            (updates.status === 'Coming soon'
+              ? true
+              : updates.status === 'Available'
+                ? false
+                : g.comingSoon),
         };
       }),
       // Keep poster titles in sync when a game is renamed without altering unrelated fields
@@ -222,8 +253,27 @@ export function updateGame(
 
 export function deleteGame(gameId: string): SaveStoreResult {
   return tryUpdateStore((store) => {
-    // Existing bookings preserve their own historical snapshots, so removing a game
-    // from the live catalogue never corrupts past or active customer booking records.
+    const hasBookings = store.bookings.some((b) =>
+      b.sessions.some((s) => s.gameId === gameId)
+    );
+    if (hasBookings) {
+      return {
+        ...store,
+        games: store.games.map((g) =>
+          g.id === gameId
+            ? {
+                ...g,
+                archived: true,
+                enabled: false,
+                status: 'Hidden',
+              }
+            : g
+        ),
+        posters: store.posters.map((p) =>
+          p.gameId === gameId ? { ...p, enabled: false } : p
+        ),
+      };
+    }
     return {
       ...store,
       games: store.games.filter((g) => g.id !== gameId),
@@ -235,7 +285,19 @@ export function deleteGame(gameId: string): SaveStoreResult {
 export function toggleGameEnabled(gameId: string): SaveStoreResult {
   return tryUpdateStore((store) => ({
     ...store,
-    games: store.games.map((g) => (g.id === gameId ? { ...g, enabled: !g.enabled } : g)),
+    games: store.games.map((g) =>
+      g.id === gameId
+        ? {
+            ...g,
+            enabled: !g.enabled,
+            status: g.enabled
+              ? 'Hidden'
+              : g.comingSoon
+                ? 'Coming soon'
+                : 'Available',
+          }
+        : g
+    ),
   }));
 }
 
@@ -552,6 +614,7 @@ export function extendStationSchedule(
 
 export function updateSettings(partial: Partial<AppSettings>): SaveStoreResult {
   if (
+    !partial.open24Hours &&
     partial.operatingOpenTime &&
     partial.operatingCloseTime &&
     timeToMinutes(partial.operatingCloseTime) <= timeToMinutes(partial.operatingOpenTime)

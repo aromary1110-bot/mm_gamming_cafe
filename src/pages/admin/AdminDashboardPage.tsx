@@ -305,10 +305,10 @@ export const AdminDashboardPage: React.FC = () => {
                       const first = booking.sessions[0];
                       const statusColor =
                         booking.status === 'Confirmed'
-                          ? 'text-emerald-300'
+                          ? 'admin-status-confirmed'
                           : booking.status === 'Completed'
-                          ? 'text-sky-300'
-                          : 'text-rose-300';
+                          ? 'admin-status-completed'
+                          : 'admin-status-cancelled';
 
                       return (
                         <tr key={booking.id} className="hover:bg-white/[0.025]">

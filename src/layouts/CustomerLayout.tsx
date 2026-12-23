@@ -202,7 +202,9 @@ export const CustomerLayout: React.FC<CustomerLayoutProps> = ({ children }) => {
               {hasAddress && <li>{settings.shopAddress}</li>}
               {!hasPhone && !hasAddress && <li className="mm-subtle">Contact details will appear here once added in Settings.</li>}
               <li className="mm-subtle">
-                Open {settings.operatingOpenTime} – {settings.operatingCloseTime}
+                {settings.open24Hours
+                  ? 'Open 24 hours'
+                  : `Open ${settings.operatingOpenTime} – ${settings.operatingCloseTime}`}
               </li>
             </ul>
           </div>

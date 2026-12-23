@@ -3,6 +3,7 @@ import { useAppContext } from '../../context/StoreContext';
 import { StationId } from '../../types/models';
 import { getPosterUrl, STATION_THEME } from '../../data/gameMedia';
 import { formatCurrency } from '../../utils/priceCalculator';
+import { isGameBookable, isGameComingSoon } from '../../utils/gameStatus';
 
 interface StationsSectionProps {
   onExplore: (id: StationId) => void;
@@ -45,12 +46,15 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
       store.stations
         .filter((s) => s.enabled)
         .map((station) => {
-          const games = store.games.filter((g) => g.stationId === station.id && g.enabled);
+          const allGames = store.games.filter((g) => g.stationId === station.id && !g.archived && g.status !== 'Hidden');
+          const games = allGames.filter(isGameBookable);
+          const comingSoonCount = allGames.filter(isGameComingSoon).length;
           const startingPrice = games.length ? Math.min(...games.map((g) => g.pricePer30Min)) : null;
-          const heroGame = games[0];
+          const heroGame = games[0] || allGames[0];
           return {
             station,
             games,
+            comingSoonCount,
             startingPrice,
             image: heroGame ? getPosterUrl(store, heroGame.id) : '',
           };
@@ -69,7 +73,7 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {cards.map(({ station, games, startingPrice, image }) => {
+          {cards.map(({ station, games, comingSoonCount, startingPrice, image }) => {
             const theme = STATION_THEME[station.id];
             return (
               <article
@@ -96,6 +100,7 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
                   <div className="hidden shrink-0 text-right sm:block">
                     <p className="mm-display text-4xl">{games.length}</p>
                     <p className="text-sm">{games.length === 1 ? 'game' : 'games'}</p>
+                    {comingSoonCount > 0 && <p className="mt-1 text-xs">+{comingSoonCount} coming soon</p>}
                   </div>
                 </div>
 
@@ -108,6 +113,7 @@ export const StationsSection: React.FC<StationsSectionProps> = ({ onExplore, onB
                   )}
                   <span className="text-sm sm:hidden">
                     {games.length} {games.length === 1 ? 'game' : 'games'}
+                    {comingSoonCount > 0 && ` · +${comingSoonCount} coming soon`}
                   </span>
                   <div className="flex gap-2 sm:ml-auto">
                     <button type="button" onClick={() => onExplore(station.id)} className="mm-btn mm-btn-ghost mm-btn-sm">

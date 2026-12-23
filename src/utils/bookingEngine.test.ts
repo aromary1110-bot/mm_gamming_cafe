@@ -127,6 +127,43 @@ describe('Game Centre Booking Engine — Core Rules', () => {
     assert.equal(res.ok, false);
   });
 
+  it('rejects bookings for coming-soon games but allows them after they become available', () => {
+    const store = createSeedData(new Date('2026-12-08T10:00:00'));
+    const today = getTodayDateString(new Date('2026-12-08T10:00:00'));
+    const session = {
+      id: 'jcb-coming-soon',
+      stationId: 'jcb-sand' as const,
+      gameId: 'jcb-sand-game',
+      date: today,
+      startTime: '18:00',
+      endTime: '18:30',
+    };
+
+    const rejected = buildConfirmedBooking(
+      store,
+      [session],
+      { name: 'Test User', mobile: '9876543210' },
+      true
+    );
+    assert.equal(rejected.ok, false);
+    if (!rejected.ok) {
+      assert.match(rejected.errors.join(' '), /coming soon/i);
+    }
+
+    const jcb = store.games.find((game) => game.id === 'jcb-sand-game');
+    assert.ok(jcb);
+    jcb.comingSoon = false;
+    jcb.status = 'Available';
+
+    const allowed = buildConfirmedBooking(
+      store,
+      [session],
+      { name: 'Test User', mobile: '9876543210' },
+      true
+    );
+    assert.equal(allowed.ok, true);
+  });
+
   it('releases cancelled booking slots back to available and excludes cancelled bookings from daily revenue', () => {
     const store = createSeedData(new Date('2026-12-08T10:00:00'));
     const today = getTodayDateString(new Date('2026-12-08T10:00:00'));

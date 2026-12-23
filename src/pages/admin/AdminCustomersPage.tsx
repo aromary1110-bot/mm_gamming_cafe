@@ -295,10 +295,10 @@ export const AdminCustomersPage: React.FC = () => {
                       <span
                         className={`font-semibold ${
                           booking.status === 'Confirmed'
-                            ? 'text-emerald-300'
+                            ? 'admin-status-confirmed'
                             : booking.status === 'Completed'
-                            ? 'text-sky-300'
-                            : 'text-rose-300'
+                            ? 'admin-status-completed'
+                            : 'admin-status-cancelled'
                         }`}
                       >
                         {booking.status}

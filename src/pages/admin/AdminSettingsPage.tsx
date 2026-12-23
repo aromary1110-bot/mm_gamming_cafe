@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { StatusBanner, StatusNotice } from '../../components/admin/StatusBanner';
 import { updateSettings } from '../../services/catalogService';
 import { resetStoreToSeed } from '../../services/storageService';
+import { changeAdminPassword } from '../../services/adminAuthService';
 
 interface SettingsErrors {
   businessName?: string;
@@ -15,7 +16,7 @@ interface SettingsErrors {
 }
 
 export const AdminSettingsPage: React.FC = () => {
-  const { store } = useAppContext();
+  const { store, logoutAdmin, navigate } = useAppContext();
 
   const [businessName, setBusinessName] = useState(store.settings.businessName);
   const [supportContact, setSupportContact] = useState(store.settings.supportContact);
@@ -24,6 +25,7 @@ export const AdminSettingsPage: React.FC = () => {
   const [defaultPrice, setDefaultPrice] = useState(String(store.settings.defaultPricePer30Min));
   const [openTime, setOpenTime] = useState(store.settings.operatingOpenTime);
   const [closeTime, setCloseTime] = useState(store.settings.operatingCloseTime);
+  const [open24Hours, setOpen24Hours] = useState(store.settings.open24Hours);
   const [disclaimerText, setDisclaimerText] = useState(store.settings.disclaimerText);
   const [notificationsEnabled, setNotificationsEnabled] = useState(
     store.settings.notificationsEnabled
@@ -33,6 +35,11 @@ export const AdminSettingsPage: React.FC = () => {
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [notice, setNotice] = useState<StatusNotice | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   // Sync form when store updates externally or resets
   useEffect(() => {
@@ -43,6 +50,7 @@ export const AdminSettingsPage: React.FC = () => {
     setDefaultPrice(String(store.settings.defaultPricePer30Min));
     setOpenTime(store.settings.operatingOpenTime);
     setCloseTime(store.settings.operatingCloseTime);
+    setOpen24Hours(store.settings.open24Hours);
     setDisclaimerText(store.settings.disclaimerText);
     setNotificationsEnabled(store.settings.notificationsEnabled);
     setFooterNote(store.settings.printerPreferences.footerNote);
@@ -58,6 +66,7 @@ export const AdminSettingsPage: React.FC = () => {
       defaultPrice !== String(store.settings.defaultPricePer30Min) ||
       openTime !== store.settings.operatingOpenTime ||
       closeTime !== store.settings.operatingCloseTime ||
+      open24Hours !== store.settings.open24Hours ||
       disclaimerText !== store.settings.disclaimerText ||
       notificationsEnabled !== store.settings.notificationsEnabled ||
       footerNote !== store.settings.printerPreferences.footerNote
@@ -73,6 +82,7 @@ export const AdminSettingsPage: React.FC = () => {
     disclaimerText,
     notificationsEnabled,
     footerNote,
+    open24Hours,
     store.settings,
   ]);
 
@@ -91,6 +101,7 @@ export const AdminSettingsPage: React.FC = () => {
     setDefaultPrice(String(store.settings.defaultPricePer30Min));
     setOpenTime(store.settings.operatingOpenTime);
     setCloseTime(store.settings.operatingCloseTime);
+    setOpen24Hours(store.settings.open24Hours);
     setDisclaimerText(store.settings.disclaimerText);
     setNotificationsEnabled(store.settings.notificationsEnabled);
     setFooterNote(store.settings.printerPreferences.footerNote);
@@ -112,7 +123,7 @@ export const AdminSettingsPage: React.FC = () => {
     if (!defaultPrice.trim() || Number.isNaN(parsedPrice) || parsedPrice < 10) {
       nextErrors.defaultPrice = 'Default 30-min price must be at least 10.';
     }
-    if (!openTime || !closeTime || closeTime <= openTime) {
+    if (!open24Hours && (!openTime || !closeTime || closeTime <= openTime)) {
       nextErrors.hours = 'Daily close time must be later than daily open time.';
     }
 
@@ -130,6 +141,7 @@ export const AdminSettingsPage: React.FC = () => {
       defaultPricePer30Min: parsedPrice,
       operatingOpenTime: openTime,
       operatingCloseTime: closeTime,
+      open24Hours,
       disclaimerText: disclaimerText.trim(),
       notificationsEnabled,
       printerPreferences: {
@@ -149,6 +161,33 @@ export const AdminSettingsPage: React.FC = () => {
     resetStoreToSeed();
     setShowResetConfirm(false);
     showToast('All demo data has been restored to the original MM Gaming Cafe defaults.');
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError('');
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('New password must differ from the current password.');
+      return;
+    }
+
+    setPasswordSaving(true);
+    const result = await changeAdminPassword(currentPassword, newPassword);
+    setPasswordSaving(false);
+    if (!result.ok) {
+      setPasswordError(result.error);
+      return;
+    }
+    logoutAdmin();
+    navigate('/admin/login?passwordChanged=1');
   };
 
   return (
@@ -244,6 +283,19 @@ export const AdminSettingsPage: React.FC = () => {
               Sets currency format, default 30-minute rate for newly added games, and daily schedule bounds.
             </p>
           </div>
+
+          <label className="flex cursor-pointer items-center justify-between rounded-md border border-white/10 px-3 py-2.5">
+            <span>
+              <span className="block text-xs font-semibold text-[#d9cce8]">Open 24 hours</span>
+              <span className="text-xs text-[#a996be]">Generate all 48 half-hour slots each day.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={open24Hours}
+              onChange={(e) => setOpen24Hours(e.target.checked)}
+              className="h-5 w-5 accent-[#3b6bff]"
+            />
+          </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -460,6 +512,32 @@ export const AdminSettingsPage: React.FC = () => {
             <span>Reset Demo Data</span>
           </button>
         </section>
+      </form>
+
+      <form onSubmit={handleChangePassword} noValidate className="admin-surface mt-6 max-w-4xl space-y-4 rounded-xl p-5 sm:p-6">
+        <div>
+          <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">Change password</h2>
+          <p className="mt-1 text-sm text-[#cbbcd9]">Choose a new password for this browser’s admin login.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label htmlFor="admin-current-password" className="mb-1.5 block text-sm font-semibold text-[#d9cce8]">Current password</label>
+            <input id="admin-current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="admin-new-password" className="mb-1.5 block text-sm font-semibold text-[#d9cce8]">New password</label>
+            <input id="admin-new-password" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="admin-confirm-password" className="mb-1.5 block text-sm font-semibold text-[#d9cce8]">Confirm new password</label>
+            <input id="admin-confirm-password" type="password" autoComplete="new-password" minLength={8} required value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className="input-vice w-full rounded-md px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+        {passwordError && <p role="alert" className="text-sm font-medium text-rose-300">{passwordError}</p>}
+        <p className="text-sm text-[#cbbcd9]">This password is stored in this browser only.</p>
+        <button type="submit" disabled={passwordSaving} className="btn-vice-primary rounded-md px-5 py-2.5 text-sm font-bold disabled:opacity-60">
+          {passwordSaving ? 'Saving password…' : 'Change password'}
+        </button>
       </form>
 
       {/* Safe Confirmation Dialog before Resetting Data */}

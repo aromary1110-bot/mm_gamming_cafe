@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/priceCalculator';
 import { LazyVideo } from './LazyVideo';
 import { GameAtmosphere } from './GameAtmosphere';
 import { useMediaQuery } from './hooks';
+import { isGameComingSoon } from '../../utils/gameStatus';
 
 interface GameShowcaseProps {
   game: Game;
@@ -26,8 +27,15 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
   const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   useEffect(() => {
+    const scrollY = window.scrollY;
     const prev = document.body.style.overflow;
+    const prevPosition = document.body.style.position;
+    const prevTop = document.body.style.top;
+    const prevWidth = document.body.style.width;
     document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -35,6 +43,10 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
     closeRef.current?.focus();
     return () => {
       document.body.style.overflow = prev;
+      document.body.style.position = prevPosition;
+      document.body.style.top = prevTop;
+      document.body.style.width = prevWidth;
+      window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', onKey);
     };
   }, [onClose]);
@@ -53,7 +65,7 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
       <div className="absolute inset-0 overflow-hidden">
         <div className={`absolute inset-0 ${media ? `mm-drift-${media.drift}` : ''}`}>
           {media ? (
-            <LazyVideo src={media.video} poster={posterUrl || media.poster} className="h-full w-full object-cover" />
+            <LazyVideo src={game.videoPath || media.video} poster={posterUrl || media.poster} className="h-full w-full object-cover" />
           ) : (
             <img src={posterUrl} alt="" className="h-full w-full object-cover" />
           )}
@@ -68,18 +80,22 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
         type="button"
         onClick={onClose}
         aria-label="Close game showcase"
-        className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/55 backdrop-blur-sm hover:border-white sm:right-8 sm:top-8"
+        className="sticky ml-auto mr-4 top-[calc(1rem+env(safe-area-inset-top))] z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-black/55 backdrop-blur-sm hover:border-white sm:mr-8 sm:top-8"
       >
         <X className="h-5 w-5" />
       </button>
 
-      <div className="relative flex h-full flex-col justify-end overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10 lg:px-16 lg:pb-14">
+      <div className="relative h-[100dvh] overflow-y-auto overscroll-contain px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-10 lg:px-16 lg:pb-14">
+        <div className="flex min-h-full flex-col justify-end">
         <motion.div
           className="max-w-xl"
           initial={{ opacity: 0, y: 28 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
         >
+          {isGameComingSoon(game) && (
+            <span className="mb-3 inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-black">COMING SOON</span>
+          )}
           <p className="text-sm font-semibold text-white/95">
             {theme.title} · {station.screenLabel}
           </p>
@@ -91,10 +107,9 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
             <div>
               <dt className="text-white/80">Price</dt>
               <dd className="mm-display text-3xl">
-                {formatCurrency(game.pricePer30Min, currencySymbol)}
-                <span className="ml-1 text-sm font-medium normal-case text-white/80" style={{ fontFamily: 'inherit' }}>
-                  / 30 min
-                </span>
+                {isGameComingSoon(game)
+                  ? 'Coming soon'
+                  : <>{formatCurrency(game.pricePer30Min, currencySymbol)}<span className="ml-1 text-sm font-medium normal-case text-white/80" style={{ fontFamily: 'inherit' }}> / 30 min</span></>}
               </dd>
             </div>
             <div>
@@ -114,14 +129,15 @@ export const GameShowcase: React.FC<GameShowcaseProps> = ({
           )}
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <button type="button" onClick={onBook} className="mm-btn mm-btn-primary mm-sheen">
-              Book this game
+            <button type="button" onClick={isGameComingSoon(game) ? undefined : onBook} disabled={isGameComingSoon(game)} className="mm-btn mm-btn-primary mm-sheen disabled:opacity-50">
+              {isGameComingSoon(game) ? 'Coming soon' : 'Book this game'}
             </button>
             <button type="button" onClick={onClose} className="mm-btn mm-btn-ghost">
               Back to games
             </button>
           </div>
         </motion.div>
+        </div>
       </div>
     </motion.div>
   );

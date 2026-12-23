@@ -210,10 +210,10 @@ export const AdminBookingsPage: React.FC = () => {
                   filteredBookings.map((booking) => {
                     const statusColor =
                       booking.status === 'Confirmed'
-                        ? 'text-emerald-300'
+                        ? 'admin-status-confirmed'
                         : booking.status === 'Completed'
-                        ? 'text-sky-300'
-                        : 'text-rose-300';
+                        ? 'admin-status-completed'
+                        : 'admin-status-cancelled';
 
                     return (
                       <tr key={booking.id} className="hover:bg-white/[0.025]">
@@ -307,10 +307,10 @@ export const AdminBookingsPage: React.FC = () => {
                     <p
                       className={`text-xs font-bold ${
                         booking.status === 'Confirmed'
-                          ? 'text-emerald-300'
+                          ? 'admin-status-confirmed'
                           : booking.status === 'Completed'
-                          ? 'text-sky-300'
-                          : 'text-rose-300'
+                          ? 'admin-status-completed'
+                          : 'admin-status-cancelled'
                       }`}
                     >
                       {booking.status}

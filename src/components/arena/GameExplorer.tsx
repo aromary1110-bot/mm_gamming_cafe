@@ -8,6 +8,7 @@ import { LazyVideo } from './LazyVideo';
 import { GameAtmosphere } from './GameAtmosphere';
 import { GameShowcase } from './GameShowcase';
 import { useMediaQuery } from './hooks';
+import { isGameComingSoon } from '../../utils/gameStatus';
 
 export type StationFilter = 'all' | StationId;
 
@@ -27,7 +28,9 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
 
   const stations = useMemo(() => store.stations.filter((s) => s.enabled), [store.stations]);
   const games = useMemo(
-    () => store.games.filter((g) => g.enabled && (filter === 'all' || g.stationId === filter)),
+    () => store.games
+      .filter((g) => !g.archived && g.status !== 'Hidden' && (filter === 'all' || g.stationId === filter))
+      .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)),
     [store.games, filter]
   );
 
@@ -71,7 +74,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
               Nine games, each with its own atmosphere. Select one to see what you will play and book it.
             </p>
           </div>
-          <div role="tablist" aria-label="Filter games by station" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Filter games by station" className="flex max-w-full gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
             {filters.map((f) => (
               <button
                 key={f.id}
@@ -126,7 +129,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                   )}
                   {media && (isDesktop || active) && (
                     <div className={`absolute inset-0 z-0 transition-opacity duration-500 ${active ? 'opacity-100' : 'opacity-0'}`}>
-                      <LazyVideo src={media.video} poster={poster} active={active} className="h-full w-full object-cover" />
+                      <LazyVideo src={game.videoPath || media.video} poster={poster} active={active} className="h-full w-full object-cover" />
                     </div>
                   )}
                   {media && active && <GameAtmosphere scene={media.scene} density={isDesktop ? 1 : 0.55} />}
@@ -134,12 +137,17 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
 
                   {/* collapsed (desktop, inactive) label */}
                   <span
-                    className={`mm-image-card__content mm-display absolute bottom-6 left-1/2 z-10 hidden origin-bottom-left text-2xl transition-opacity duration-300 lg:block ${
+                    className={`mm-image-card__content z-10 hidden p-6 transition-opacity duration-300 lg:flex lg:absolute lg:bottom-0 lg:left-0 lg:items-end ${
                       active ? 'opacity-0' : 'opacity-100'
                     }`}
-                    style={{ writingMode: 'vertical-rl', transform: 'translateX(-50%) rotate(180deg)' }}
                   >
-                    {game.name}
+                    <span
+                      className="mm-display max-h-[calc(100%-48px)] text-xl"
+                      style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+                      title={game.name}
+                    >
+                      {game.name.length > 24 ? `${game.name.slice(0, 21)}...` : game.name}
+                    </span>
                   </span>
 
                   <div
@@ -147,6 +155,9 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                       active ? 'opacity-100' : 'opacity-100 lg:opacity-0'
                     }`}
                   >
+                    {isGameComingSoon(game) && (
+                      <span className="mb-2 inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-black">COMING SOON</span>
+                    )}
                     <p className="text-xs font-semibold text-white/95">
                       {station?.shortName} · {station?.screenLabel}
                     </p>
@@ -156,8 +167,9 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                     </p>
                     <div className="mt-4 flex items-center gap-4 text-sm">
                       <span className="font-semibold">
-                        {formatCurrency(game.pricePer30Min, store.settings.currencySymbol)}
-                        <span className="font-normal text-white/75"> / 30 min</span>
+                        {isGameComingSoon(game)
+                          ? 'Coming soon'
+                          : <>{formatCurrency(game.pricePer30Min, store.settings.currencySymbol)}<span className="font-normal text-white/75"> / 30 min</span></>}
                       </span>
                       <span className="text-white/80 underline-offset-4 group-hover:underline">View showcase</span>
                     </div>

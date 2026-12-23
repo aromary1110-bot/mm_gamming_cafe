@@ -16,7 +16,7 @@ export const ASSET_PATHS = {
   adminSidebarArt: '/src/assets/images/admin_sidebar_art_1796791221257.jpg',
 } as const;
 
-export const STORE_VERSION = 3;
+export const STORE_VERSION = 5;
 
 export function createSeedData(referenceDate: Date = new Date()): GameCentreStore {
   const today = getTodayDateString(referenceDate);
@@ -70,6 +70,11 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'GTA 6',
         description: 'Explore Vice City in 4K HDR on Screen 1 PlayStation 5.',
         enabled: true,
+        status: 'Available',
+        comingSoon: false,
+        archived: false,
+        highlights: [],
+        displayOrder: 1,
         pricePer30Min: 150,
         accentColor: '#ec248f',
       },
@@ -80,6 +85,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'GTA 5',
         description: 'Open-world Los Santos story and freeroam action on PS4.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 100,
         accentColor: '#22c55e',
       },
@@ -89,6 +95,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'God of War 3',
         description: 'Mythic hack-and-slash combat remastered on PlayStation 4.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 100,
         accentColor: '#ef4444',
       },
@@ -98,6 +105,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'Spider-Man 3',
         description: 'High-flying urban web-swinging action adventure on PS4.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 100,
         accentColor: '#3b82f6',
       },
@@ -107,6 +115,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'WWE 2025',
         description: 'Ringside multiplayer wrestling championship on PS4.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 100,
         accentColor: '#f59e0b',
       },
@@ -117,6 +126,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'Forza Horizon',
         description: 'Open-world festival racing with steering-wheel feedback.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 120,
         accentColor: '#f43f5e',
       },
@@ -126,6 +136,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'Euro Truck Simulator 2',
         description: 'Long-haul European highway freight simulator on PC rig.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 100,
         accentColor: '#0ea5e9',
       },
@@ -135,6 +146,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'Assetto Corsa',
         description: 'Precision motorsport track simulation with force feedback.',
         enabled: true,
+        comingSoon: false,
         pricePer30Min: 120,
         accentColor: '#e11d48',
       },
@@ -145,6 +157,8 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
         name: 'JCB Sand Game',
         description: 'Realistic sand quarry excavation & wheel-loader controls.',
         enabled: true,
+        comingSoon: true,
+        status: 'Coming soon',
         pricePer30Min: 100,
         accentColor: '#f59e0b',
       },
@@ -457,6 +471,7 @@ export function createSeedData(referenceDate: Date = new Date()): GameCentreStor
       minBookingDurationMinutes: 30,
       operatingOpenTime: '09:00',
       operatingCloseTime: '22:00',
+      open24Hours: true,
       disclaimerText:
         'I agree to play only the game(s) I have booked on the assigned station and follow all gaming cafe rules.',
       notificationsEnabled: true,

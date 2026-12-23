@@ -18,6 +18,7 @@ import {
 import { calculateBookingTotal, calculateSessionQuote } from '../utils/priceCalculator';
 import { generateRecordId, generateUniqueBookingId } from '../utils/bookingId';
 import { validateCheckoutForm } from '../utils/validators';
+import { isGameComingSoon } from '../utils/gameStatus';
 
 /**
  * Returns all active (non-cancelled, non-released) booked sessions occupying a station on a date.
@@ -60,8 +61,12 @@ export function getComputedSlotsForStation(
     (ext) => ext.stationId === stationId && ext.date === date
   );
 
-  const openTime = extension?.openTime || store.settings.operatingOpenTime || '09:00';
-  const closeTime = extension?.closeTime || store.settings.operatingCloseTime || '22:00';
+  const openTime = store.settings.open24Hours
+    ? '00:00'
+    : extension?.openTime || store.settings.operatingOpenTime || '09:00';
+  const closeTime = store.settings.open24Hours
+    ? '24:00'
+    : extension?.closeTime || store.settings.operatingCloseTime || '22:00';
   const removedSet = new Set(extension?.removedStartTimes || []);
 
   const openMins = timeToMinutes(openTime);
@@ -190,6 +195,12 @@ export function validateSessionRequest(
   );
   if (!game) {
     return { valid: false, error: 'Selected game does not belong to this gaming station.' };
+  }
+  if (isGameComingSoon(game)) {
+    return { valid: false, error: `"${game.name}" is coming soon and cannot be booked yet.` };
+  }
+  if (game.status === 'Hidden' || game.archived) {
+    return { valid: false, error: `"${game.name}" is hidden and cannot be booked.` };
   }
   if (!game.enabled) {
     return { valid: false, error: `"${game.name}" is currently disabled and cannot be booked.` };

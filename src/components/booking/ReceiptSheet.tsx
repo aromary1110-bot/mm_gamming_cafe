@@ -32,10 +32,13 @@ export const ReceiptSheet: React.FC<ReceiptSheetProps> = ({
           {!settings.supportContact.trim().startsWith('[') && (
             <p className="mm-muted text-sm">{settings.supportContact}</p>
           )}
+          <p className="mm-muted text-xs">
+            {settings.open24Hours ? 'Open 24 hours' : `Open ${settings.operatingOpenTime} – ${settings.operatingCloseTime}`}
+          </p>
         </div>
 
         <div className="text-left sm:text-right">
-          <span className="inline-block rounded border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+          <span data-status={booking.status} className="inline-block rounded border border-emerald-700/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
             {booking.status}
           </span>
           <p className="mm-muted mt-2 text-xs uppercase tracking-wider">Booking ID</p>
@@ -90,7 +93,7 @@ export const ReceiptSheet: React.FC<ReceiptSheetProps> = ({
                     </span>
                   </p>
                   <p className="mm-muted mt-1 font-mono-tabular text-xs">
-                    {session.durationMinutes} min ({session.blockCount} ×{' '}
+                    {session.blockCount} ×{' '}
                     {formatCurrency(session.capturedRate, settings.currencySymbol)} / 30 min)
                   </p>
                 </div>

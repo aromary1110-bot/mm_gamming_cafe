@@ -22,13 +22,8 @@ import { CustomerValidationErrors, validateCheckoutForm } from '../../utils/vali
 import { getPosterUrl, STATION_THEME } from '../../data/gameMedia';
 import { SessionCountdown } from '../../components/arena/SessionCountdown';
 import { SuccessPulse } from '../../components/arena/SuccessPulse';
-
-const DURATION_OPTIONS = [
-  { minutes: 30, label: '30 min' },
-  { minutes: 60, label: '60 min' },
-  { minutes: 90, label: '90 min' },
-  { minutes: 120, label: '120 min' },
-];
+import { ClockTimePicker } from '../../components/booking/ClockTimePicker';
+import { isGameBookable, isGameComingSoon } from '../../utils/gameStatus';
 
 const STEPS = [
   { id: 1, label: 'Station' },
@@ -56,7 +51,13 @@ export const BookingPage: React.FC = () => {
   const stationProvided = !!stationParam && store.stations.some((s) => s.id === stationParam);
   const initialStation: StationId = stationProvided ? (stationParam as StationId) : 'ps5';
   const gameProvided =
-    !!gameParam && store.games.some((g) => g.id === gameParam && g.stationId === initialStation && g.enabled);
+    !!gameParam &&
+    store.games.some(
+      (g) =>
+        g.id === gameParam &&
+        g.stationId === initialStation &&
+        isGameBookable(g)
+    );
 
   const [step, setStep] = useState<number>(gameProvided ? 3 : stationProvided ? 2 : 1);
   const [maxStep, setMaxStep] = useState<number>(step);
@@ -65,22 +66,30 @@ export const BookingPage: React.FC = () => {
   const [date, setDate] = useState<string>(
     dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today
   );
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
   const [selectedStartTime, setSelectedStartTime] = useState<string>(startParam || '');
+  const [selectedEndTime, setSelectedEndTime] = useState<string>('');
+  const [clockPicker, setClockPicker] = useState<'start' | 'end' | null>(null);
 
   const enabledGamesForStation = useMemo(
-    () => store.games.filter((g) => g.stationId === stationId && g.enabled),
+    () =>
+      store.games.filter(
+        (g) =>
+          g.stationId === stationId &&
+          !g.archived &&
+          g.status !== 'Hidden' &&
+          (g.enabled || isGameComingSoon(g))
+      ),
     [store.games, stationId]
   );
 
   const [gameId, setGameId] = useState<string>(() => {
     if (gameProvided && gameParam) return gameParam;
-    return store.games.find((g) => g.stationId === initialStation && g.enabled)?.id || '';
+    return     store.games.find((g) => g.stationId === initialStation && isGameBookable(g))?.id || '';
   });
 
   useEffect(() => {
-    if (!enabledGamesForStation.some((g) => g.id === gameId)) {
-      setGameId(enabledGamesForStation[0]?.id || '');
+    if (!enabledGamesForStation.some((g) => g.id === gameId && isGameBookable(g))) {
+      setGameId(enabledGamesForStation.find(isGameBookable)?.id || '');
     }
   }, [enabledGamesForStation, gameId]);
 
@@ -100,12 +109,6 @@ export const BookingPage: React.FC = () => {
     [store, stationId, date]
   );
 
-  const selectedEndTime = useMemo(() => {
-    if (!selectedStartTime) return '';
-    const startMins = timeToMinutes(selectedStartTime);
-    if (Number.isNaN(startMins)) return '';
-    return minutesToTime(startMins + durationMinutes);
-  }, [selectedStartTime, durationMinutes]);
 
   const selectedRangeStarts = useMemo(() => {
     if (!selectedStartTime || !selectedEndTime) return new Set<string>();
@@ -145,27 +148,6 @@ export const BookingPage: React.FC = () => {
     });
   }, [today]);
 
-  /** Same checks the engine performs on add: store availability + overlap with the checkout. */
-  const isRangeOk = useCallback(
-    (start: string, minutes: number): boolean => {
-      if (!currentGame) return false;
-      const end = minutesToTime(timeToMinutes(start) + minutes);
-      const candidate: DraftSessionInput = {
-        id: 'probe',
-        stationId,
-        gameId: currentGame.id,
-        date,
-        startTime: start,
-        endTime: end,
-      };
-      if (!validateSessionRequest(store, candidate).valid) return false;
-      return !cartSessions.some(
-        (e) => e.stationId === stationId && e.date === date && sessionsOverlap(start, end, e.startTime, e.endTime)
-      );
-    },
-    [store, stationId, date, currentGame, cartSessions]
-  );
-
   const go = useCallback((n: number) => {
     setStep(n);
     setMaxStep((m) => Math.max(m, n));
@@ -174,15 +156,35 @@ export const BookingPage: React.FC = () => {
 
   const resetTimeSelection = () => {
     setSelectedStartTime('');
+    setSelectedEndTime('');
+    setClockPicker(null);
     setFeedback(null);
   };
 
   const handleSlotPick = (start: string) => {
     setFeedback(null);
-    setSelectedStartTime(start);
-    const candidates = DURATION_OPTIONS.map((o) => o.minutes).filter((m) => m <= durationMinutes).reverse();
-    const best = candidates.find((m) => isRangeOk(start, m));
-    setDurationMinutes(best ?? 30);
+    if (!selectedStartTime) {
+      setSelectedStartTime(start);
+      const end = minutesToTime(timeToMinutes(start) + 30);
+      setSelectedEndTime(end);
+      return;
+    }
+    const startMins = timeToMinutes(selectedStartTime);
+    const clickedMins = timeToMinutes(start);
+    if (clickedMins > startMins) {
+      const end = minutesToTime(clickedMins + 30);
+      if (currentGame) {
+        const candidate: DraftSessionInput = { id: 'grid-probe', stationId, gameId: currentGame.id, date, startTime: selectedStartTime, endTime: end };
+        const check = validateSessionRequest(store, candidate);
+        if (!check.valid) { setFeedback({ type: 'error', message: check.error || 'That range is not available.' }); return; }
+      }
+      setSelectedEndTime(end);
+    } else if (clickedMins === startMins) {
+      setSelectedEndTime(minutesToTime(startMins + 30));
+    } else {
+      setSelectedStartTime(start);
+      setSelectedEndTime(minutesToTime(clickedMins + 30));
+    }
   };
 
   /** Validates the current selection and adds it to the checkout. Returns true on success. */
@@ -338,6 +340,49 @@ export const BookingPage: React.FC = () => {
   };
 
   return (
+    <>
+    {clockPicker && (
+      <ClockTimePicker
+        label={clockPicker === 'start' ? 'Start time' : 'End time'}
+        value={clockPicker === 'start' ? selectedStartTime : selectedEndTime}
+        slots={computedSlots}
+        startTime={clockPicker === 'end' ? selectedStartTime : undefined}
+        cartBlockedStarts={inCartStarts}
+        onClose={() => setClockPicker(null)}
+        onChange={(time) => {
+          if (clockPicker === 'start') {
+            setSelectedStartTime(time);
+            setSelectedEndTime(minutesToTime(timeToMinutes(time) + 30));
+          } else {
+            if (!currentGame) return;
+            const candidate: DraftSessionInput = {
+              id: 'clock-probe',
+              stationId,
+              gameId: currentGame.id,
+              date,
+              startTime: selectedStartTime,
+              endTime: time,
+            };
+            const check = validateSessionRequest(store, candidate);
+            const overlap = cartSessions.some((e) =>
+              e.stationId === stationId && e.date === date &&
+              sessionsOverlap(selectedStartTime, time, e.startTime, e.endTime)
+            );
+            if (!check.valid || overlap) {
+              setFeedback({
+                type: 'error',
+                message: check.valid
+                  ? 'This end time overlaps a session already in your booking.'
+                  : (check.error || 'That end time is not available.')
+              });
+              return;
+            }
+            setSelectedEndTime(time);
+          }
+          setFeedback(null);
+        }}
+      />
+    )}
     <CustomerLayout activeStation={stationId}>
       <div className="mm-booking-page relative min-h-[calc(100svh-4rem)] overflow-x-clip" data-station={stationId}>
         {backdrop && (
@@ -355,6 +400,7 @@ export const BookingPage: React.FC = () => {
             <p className="mm-muted mt-3 max-w-xl text-base">
               No payment online. You pay at the counter. Sessions run in {store.settings.minBookingDurationMinutes}-minute
               blocks and you get a Booking ID straight away.
+              {' '}<strong>{store.settings.open24Hours ? 'Open 24 hours.' : `Open ${store.settings.operatingOpenTime} – ${store.settings.operatingCloseTime}.`}</strong>
             </p>
           </div>
 
@@ -433,9 +479,12 @@ export const BookingPage: React.FC = () => {
                     <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {store.stations.map((station) => {
                         const t = STATION_THEME[station.id];
-                        const games = store.games.filter((g) => g.stationId === station.id && g.enabled);
+                        const stationGames = store.games.filter((g) => g.stationId === station.id && !g.archived && g.status !== 'Hidden');
+                        const games = stationGames.filter(isGameBookable);
+                        const comingSoonCount = stationGames.filter(isGameComingSoon).length;
                         const from = games.length ? Math.min(...games.map((g) => g.pricePer30Min)) : null;
-                        const img = games[0] ? getPosterUrl(store, games[0].id) : '';
+                        const imgGame = games[0] || stationGames[0];
+                        const img = imgGame ? getPosterUrl(store, imgGame.id) : '';
                         const active = station.id === stationId;
                         return (
                           <button
@@ -466,6 +515,7 @@ export const BookingPage: React.FC = () => {
                               <span className="mm-display mt-1 block text-2xl">{t.title}</span>
                               <span className="mt-1 block text-sm text-white/85">
                                 {games.length} {games.length === 1 ? 'game' : 'games'}
+                                {comingSoonCount > 0 && ` · +${comingSoonCount} coming soon`}
                                 {from !== null && ` · from ${formatCurrency(from, symbol)} / 30 min`}
                               </span>
                             </span>
@@ -489,20 +539,25 @@ export const BookingPage: React.FC = () => {
                         </div>
                       ) : (
                         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          {enabledGamesForStation.map((game) => {
+                          {store.games
+                            .filter((g) => g.stationId === stationId && !g.archived && g.status !== 'Hidden' && (g.enabled || isGameComingSoon(g)))
+                            .map((game) => {
                             const img = getPosterUrl(store, game.id);
                             const selected = game.id === gameId;
+                            const comingSoon = isGameComingSoon(game);
                             return (
                               <button
                                 key={game.id}
                                 type="button"
                                 onClick={() => {
+                                  if (comingSoon) return;
                                   setGameId(game.id);
                                   resetTimeSelection();
                                   go(3);
                                 }}
                                 aria-pressed={selected}
-                                className="mm-chip mm-image-card group relative flex min-h-[210px] flex-col justify-end overflow-hidden p-4 text-left sm:min-h-[230px]"
+                                disabled={comingSoon}
+                                className="mm-chip mm-image-card group relative flex min-h-[210px] flex-col justify-end overflow-hidden p-4 text-left disabled:opacity-60 sm:min-h-[230px]"
                               >
                                 {img && (
                                   <img
@@ -516,12 +571,12 @@ export const BookingPage: React.FC = () => {
                                 <span aria-hidden="true" className="mm-image-card__scrim absolute inset-0" />
                                 <span className="mm-image-card__content relative flex items-end justify-between gap-3">
                                   <span className="min-w-0">
+                                    {comingSoon && <span className="mb-2 inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-black">COMING SOON</span>}
                                     <span className="mm-display block text-2xl">{game.name}</span>
                                     <span className="mt-0.5 line-clamp-2 block text-sm text-white/85">{game.description}</span>
                                   </span>
                                   <span className="shrink-0 text-sm font-semibold">
-                                    {formatCurrency(game.pricePer30Min, symbol)}
-                                    <span className="block text-xs font-normal text-white/85">per 30 min</span>
+                                    {comingSoon ? 'Coming soon' : <>{formatCurrency(game.pricePer30Min, symbol)}<span className="block text-xs font-normal text-white/85">per 30 min</span></>}
                                   </span>
                                 </span>
                               </button>
@@ -574,6 +629,16 @@ export const BookingPage: React.FC = () => {
                       </div>
 
                       <div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <button type="button" onClick={() => setClockPicker('start')} className="mm-chip min-h-16 p-3 text-left">
+                            <span className="block text-xs font-semibold text-[var(--mm-text-muted)]">Start time</span>
+                            <span className="mm-display mt-1 block text-2xl">{selectedStartTime ? formatTime12Hour(selectedStartTime) : 'Choose'}</span>
+                          </button>
+                          <button type="button" onClick={() => selectedStartTime && setClockPicker('end')} disabled={!selectedStartTime} className="mm-chip min-h-16 p-3 text-left disabled:opacity-50">
+                            <span className="block text-xs font-semibold text-[var(--mm-text-muted)]">End time</span>
+                            <span className="mm-display mt-1 block text-2xl">{selectedEndTime ? formatTime12Hour(selectedEndTime) : 'Choose'}</span>
+                          </button>
+                        </div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-base font-semibold text-[var(--mm-text)]">
                             Start time · {currentStation.shortName} · {formatReadableDate(date)}
@@ -639,34 +704,6 @@ export const BookingPage: React.FC = () => {
                         )}
                       </div>
 
-                      <div>
-                        <h3 className="text-base font-semibold text-[var(--mm-text)]">Duration</h3>
-                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {DURATION_OPTIONS.map((opt) => {
-                            const ok = selectedStartTime ? isRangeOk(selectedStartTime, opt.minutes) : true;
-                            return (
-                              <button
-                                key={opt.minutes}
-                                type="button"
-                                disabled={!ok}
-                                aria-pressed={durationMinutes === opt.minutes}
-                                onClick={() => {
-                                  setDurationMinutes(opt.minutes);
-                                  setFeedback(null);
-                                }}
-                                title={ok ? undefined : 'The next slot after this start time is not free.'}
-                                className="mm-chip py-3 text-sm font-semibold"
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {!selectedStartTime && (
-                          <p className="mm-subtle mt-2 text-sm">Pick a start time and unavailable durations switch off automatically.</p>
-                        )}
-                      </div>
-
                       <div className="rounded-lg border border-[var(--mm-line)] bg-[var(--mm-surface-2)] p-4 text-base">
                         {selectedStartTime && selectedEndTime && currentGame && currentQuote ? (
                           <p>
@@ -674,7 +711,7 @@ export const BookingPage: React.FC = () => {
                             <span className="font-mono tabular-nums text-[var(--mm-accent)]">
                               {formatTimeRange12Hour(selectedStartTime, selectedEndTime)}
                             </span>{' '}
-                            · {currentQuote.durationMinutes} min ({currentQuote.blockCount} ×{' '}
+                            · {currentQuote.blockCount} ×{' '}
                             {formatCurrency(currentQuote.ratePer30Min, symbol)}) ={' '}
                             <strong>{formatCurrency(currentQuote.sessionTotal, symbol)}</strong>
                           </p>
@@ -815,12 +852,6 @@ export const BookingPage: React.FC = () => {
                                 <div>
                                   <dt className="mm-subtle text-sm">End</dt>
                                   <dd className="font-mono tabular-nums">{formatTime12Hour(item.draft.endTime)}</dd>
-                                </div>
-                                <div>
-                                  <dt className="mm-subtle text-sm">Duration</dt>
-                                  <dd>
-                                    {item.quote.durationMinutes} min · {formatCurrency(item.quote.ratePer30Min, symbol)} / 30 min
-                                  </dd>
                                 </div>
                               </dl>
                               <SessionCountdown
@@ -993,5 +1024,6 @@ export const BookingPage: React.FC = () => {
 
       <AnimatePresence>{celebrating && <SuccessPulse />}</AnimatePresence>
     </CustomerLayout>
+    </>
   );
 };
