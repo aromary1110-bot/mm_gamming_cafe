@@ -99,7 +99,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
             No games are available on this station right now.
           </p>
         ) : (
-          <div ref={scrollerRef} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-4 touch-pan-x lg:mx-0 lg:h-[70svh] lg:min-h-[520px] lg:gap-2 lg:overflow-visible lg:px-0 lg:pb-0">
+          <div ref={scrollerRef} className="mm-game-scroller -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-4 lg:mx-0 lg:h-[70svh] lg:min-h-[520px] lg:gap-2 lg:overflow-visible lg:px-0 lg:pb-0">
             {games.map((game) => {
               const media = getGameMedia(game.id);
               const poster = getPosterUrl(store, game.id);
@@ -124,20 +124,20 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                       src={poster}
                       alt=""
                       loading="lazy"
-                      className="absolute inset-0 z-0 h-full w-full object-cover"
+                      className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
                     />
                   )}
                   {media && (isDesktop || active) && (
-                    <div className={`absolute inset-0 z-0 transition-opacity duration-500 ${active ? 'opacity-100' : 'opacity-0'}`}>
-                      <LazyVideo src={game.videoPath || media.video} poster={poster} active={active} className="h-full w-full object-cover" />
+                    <div className={`pointer-events-none absolute inset-0 z-0 transition-opacity duration-500 ${active ? 'opacity-100' : 'opacity-0'}`}>
+                      <LazyVideo src={game.videoPath || media.video} poster={poster} active={active} className="pointer-events-none h-full w-full object-cover" />
                     </div>
                   )}
                   {media && active && <GameAtmosphere scene={media.scene} density={isDesktop ? 1 : 0.55} />}
-                  <div aria-hidden="true" className="mm-image-card__scrim absolute inset-0 z-[3]" />
+                  <div aria-hidden="true" className="mm-image-card__scrim pointer-events-none absolute inset-0 z-[3]" />
 
                   {/* collapsed (desktop, inactive) label */}
                   <span
-                    className={`mm-image-card__content z-10 hidden p-6 transition-opacity duration-300 lg:flex lg:absolute lg:bottom-0 lg:left-0 lg:items-end ${
+                    className={`mm-image-card__content pointer-events-none z-10 hidden p-6 transition-opacity duration-300 lg:flex lg:absolute lg:bottom-0 lg:left-0 lg:items-end ${
                       active ? 'opacity-0' : 'opacity-100'
                     }`}
                   >
@@ -151,7 +151,7 @@ export const GameExplorer: React.FC<GameExplorerProps> = ({ filter, onFilterChan
                   </span>
 
                   <div
-                    className={`mm-image-card__content absolute inset-x-0 bottom-0 z-10 p-5 transition-opacity duration-500 sm:p-7 ${
+                    className={`mm-image-card__content pointer-events-none absolute inset-x-0 bottom-0 z-10 p-5 transition-opacity duration-500 sm:p-7 ${
                       active ? 'opacity-100' : 'opacity-100 lg:opacity-0'
                     }`}
                   >
